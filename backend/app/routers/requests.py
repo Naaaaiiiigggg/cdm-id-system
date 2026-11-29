@@ -2,12 +2,13 @@
 import uuid
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 
 from ..core import config
 from ..core.firebase import DELETE_FIELD, SERVER_TIMESTAMP, db
 from ..core.helpers import audit, clean
-from ..core.security import get_current_user, require_admin
+from ..core.mailer import email_student
+from ..core.security import get_current_user, oauth2, require_admin
 from ..models.schemas import RequestCreate, RequestStatusUpdate, Status
 
 router = APIRouter(prefix="/api/v1/requests", tags=["ID requests"])
@@ -91,7 +92,7 @@ def _check_print_ready(student_no: str) -> None:
 
 
 @router.patch("/{request_no}", summary="Change a request's status (admin) and alert the student")
-def update_status(request_no: str, payload: RequestStatusUpdate, admin: dict = Depends(require_admin)):
+def update_status(request_no: str, payload: RequestStatusUpdate, background: BackgroundTasks, token: str | None = Depends(oauth2), admin: dict = Depends(require_admin)):
     ref = db.collection(COL).document(request_no)
     snap = ref.get()
     if not snap.exists:
@@ -141,9 +142,12 @@ def update_status(request_no: str, payload: RequestStatusUpdate, admin: dict = D
         message = f"The Registrar left a note on your request {request_no}."
     if note:
         message += f" Note: {note}"
-    db.collection("notifications").add({
+        _, alert_ref = db.collection("notifications").add({
         "uid": current["uid"], "requestNo": request_no, "createdAt": SERVER_TIMESTAMP, "message": message[:600],
     })
+    # Email the student too: ask the web app's Vercel function to send this alert. It runs after the response
+    # is sent, so the Registrar does not wait for the mail server.
+    background.add_task(email_student, token, alert_ref.id)
     audit(admin, f"set_status:{new_status}" if moving else "set_note", request_no)
     return {"message": "Status updated", "data": {"id": request_no, **clean(ref.get().to_dict())}}
 

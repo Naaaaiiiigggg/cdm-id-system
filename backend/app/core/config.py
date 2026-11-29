@@ -8,6 +8,9 @@ load_dotenv(BASE_DIR / ".env")
 FIREBASE_KEY_PATH = BASE_DIR / os.getenv("FIREBASE_KEY_PATH", "serviceAccountKey.json")
 CORS_ORIGINS = [o.strip() for o in os.getenv("CORS_ORIGINS", "*").split(",") if o.strip()]
 
+# (SMTP_USER / SMTP_PASS) in its environment variables. This backend only asks it to send; no password here.
+NOTIFY_API_URL = os.getenv("NOTIFY_API_URL", "https://cdm-id-pwa.vercel.app/api/send-notification")
+
 PROGRAMS = ["BSIT", "BSCPE", "BSEd-SCI", "BEEd-GEN", "BEEd-ECED", "BTLEd-ICT", "BSBA-HRM", "BSE"]
 YEAR_LEVELS = ["1st Year", "2nd Year", "3rd Year", "4th Year"]
 STATUSES = ["Submitted", "Under Review", "Approved", "For Printing", "Ready for Pickup", "Claimed", "Rejected"]

@@ -106,6 +106,25 @@ const pickupSentence = (p) => {
   return ` Pick it up on ${weekdayDate(p.date)}${t ? `, ${t}` : ''}.${p.bring ? ` Bring: ${p.bring}.` : ''}`;
 };
 
+// Emails the student the same message as the in-app alert (our function api/send-notification.js does the sending).
+// The update is already saved when this runs, so a failure here (no connection, mail server down) is only
+// logged: it must never make the Registrar's update look like it failed. The student still sees the alert in the app.
+const NOTIFY_API = 'https://cdm-id-pwa.vercel.app/api/send-notification';
+async function emailStudent(alertId) {
+  try {
+    const user = auth.currentUser;
+    if (!user) return;
+    const token = await user.getIdToken();
+    const r = await fetch(NOTIFY_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ notificationId: alertId }),
+    });
+    if (!r.ok) console.warn(`Email to the student was not sent (HTTP ${r.status}).`);
+  } catch (e) {
+    console.warn('Email to the student was not sent:', e.message);
+  }
+}
 // Admin: change a request's status, the note to the student and (for Ready for Pickup) the pickup details.
 // pickup = { date: 'YYYY-MM-DD', from: 'HH:MM' | '', to: 'HH:MM' | '', bring: '' }
 // One batch: updates the request, sends the student an alert, and writes an audit log entry.
@@ -153,7 +172,8 @@ export async function updateRequest(request, { status, note, pickup }) {
 
   const batch = writeBatch(db);
   batch.update(doc(db, 'requests', request.id), changes);
-  batch.set(doc(collection(db, 'notifications')), {
+    const alertRef = doc(collection(db, 'notifications'));
+  batch.set(alertRef, {
     uid: request.uid, requestNo: request.requestNo, message, createdAt: serverTimestamp(),
   });
   batch.set(doc(collection(db, 'audit_logs')), {
@@ -161,4 +181,5 @@ export async function updateRequest(request, { status, note, pickup }) {
     by: admin.uid, byEmail: admin.email, createdAt: serverTimestamp(),
   });
   await batch.commit();
+   emailStudent(alertRef.id); // not awaited: the Registrar's screen does not wait for the mail server
 }
