@@ -1,5 +1,5 @@
 import {
-  EmailAuthProvider, confirmPasswordReset, deleteUser, linkWithCredential, sendPasswordResetEmail,
+  EmailAuthProvider, confirmPasswordReset, deleteUser, linkWithCredential,
   signInAnonymously, signInWithEmailAndPassword, signOut, verifyPasswordResetCode,
 } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
@@ -64,7 +64,30 @@ export async function signIn(email, password) {
 
 export const signOutUser = () => signOut(auth);
 
-export const sendReset = (email) => sendPasswordResetEmail(auth, email.trim().toLowerCase());
+// Firebase's own reset email can't point to our page (custom action URL is blocked on this project),
+// so our serverless function (api/send-reset.js) creates the reset code and emails the link itself.
+// The link opens ResetPassword.js, which still uses Firebase to verify the code and save the password.
+const RESET_API = 'https://cdm-id-pwa.vercel.app/api/send-reset';
+export async function sendReset(email) {
+  let r;
+  try {
+    r = await fetch(RESET_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email.trim().toLowerCase() }),
+    });
+  } catch (e) {
+    const err = new Error('No connection. Check your internet and try again.');
+    err.code = 'auth/network-request-failed';
+    throw err;
+  }
+  if (r.status === 429) {
+    const err = new Error('Too many attempts. Please wait a few minutes and try again.');
+    err.code = 'auth/too-many-requests';
+    throw err;
+  }
+  if (!r.ok) throw new Error('We could not send the reset email right now. Please try again.');
+}
 
 // The reset link in the email opens our own page (ResetPassword.js) with a one-time code.
 // checkResetCode: is the code still valid? Resolves with the account's email.

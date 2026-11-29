@@ -5,7 +5,7 @@ export function friendly(e) {
     return 'Incorrect email or password.';
   if (c.includes('email-already-in-use')) return 'This email already has an account. Sign in instead.';
   if (c.includes('invalid-email')) return 'Enter a valid email address.';
-  if (c.includes('weak-password')) return 'Password is too weak. Use at least 8 characters.';
+  if (c.includes('weak-password')) return 'Password is too weak. Use at least 8 characters with an uppercase letter, a lowercase letter, a number and a symbol.';
   if (c.includes('expired-action-code')) return 'This reset link has expired. Go back and request a new one.';
   if (c.includes('invalid-action-code')) return 'This reset link is not valid or was already used. Go back and request a new one.';
   if (c.includes('too-many-requests')) return 'Too many attempts. Please wait a few minutes and try again.';
