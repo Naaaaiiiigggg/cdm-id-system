@@ -133,7 +133,8 @@ export default function App() {
   };
 
   const doneReset = () => {
-    if (typeof window !== "undefined") window.history.replaceState({}, "", window.location.pathname);
+    if (typeof window !== "undefined")
+      window.history.replaceState({}, "", window.location.pathname);
     setResetCode(null);
     setScreen("login");
   };
@@ -207,7 +208,7 @@ export default function App() {
     }[tab];
   }
 
-  const onSplash = view === "splash" && !session;
+  const onSplash = view === "splash" && !session && !resetCode;
   return (
     <WebFrame wide={wide || authWide}>
       <WideContext.Provider value={wide}>
