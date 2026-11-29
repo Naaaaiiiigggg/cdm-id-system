@@ -82,6 +82,7 @@ export default function AccountModal({ account, onClose, onChanged, onReload }) 
 
   const doSuspend = async () => {
     if (!reason.trim()) return setErr('Write the reason for the suspension.');
+    if (!msg.trim()) return setErr('Write the message the student will see.');
     if (!permanent && (!until || (dur === 'custom' && until < tomorrow))) return setErr('Choose the date the account turns back on (tomorrow or later).');
     setBusy(true);
     setErr('');
@@ -282,7 +283,7 @@ export default function AccountModal({ account, onClose, onChanged, onReload }) 
 
               {mode === 'suspend' ? (
                 <>
-                  <Text style={styles.sec}>Reason</Text>
+                  <Text style={styles.sec}>Reason (required)</Text>
                   <View style={styles.chips}>
                     {SUSPEND_REASONS.map((t) => (
                       <TouchableOpacity key={t} style={[styles.chip, reason === t && styles.chipOn]} onPress={() => setReason(t)}>
@@ -312,7 +313,7 @@ export default function AccountModal({ account, onClose, onChanged, onReload }) 
                   {!permanent && until ? <Text style={[common.mu, { marginTop: 6 }]}>Turns back on automatically around {fmtLong(until)}.</Text> : null}
                   {permanent ? <Text style={[common.mu, { marginTop: 6 }]}>Stays suspended until you reactivate it here.</Text> : null}
 
-                  <Text style={styles.sec}>Message to the student</Text>
+                  <Text style={styles.sec}>Message to the student (required)</Text>
                   <TextInput
                     style={styles.input} multiline maxLength={MAX_MESSAGE} value={msg}
                     onChangeText={(t) => { setMsg(t); setMsgEdited(true); }} placeholderTextColor="#9AA89F"

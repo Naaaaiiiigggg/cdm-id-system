@@ -31,6 +31,7 @@ import Splash from "./src/screens/auth/Splash";
 import Login from "./src/screens/auth/Login";
 import Register from "./src/screens/auth/Register";
 import ForgotPassword from "./src/screens/auth/ForgotPassword";
+import ResetPassword from "./src/screens/auth/ResetPassword";
 
 import StudentHome from "./src/screens/student/StudentHome";
 import StudentRequest from "./src/screens/student/StudentRequest";
@@ -42,6 +43,13 @@ import AdminRequests from "./src/screens/admin/AdminRequests";
 import AdminAccounts from "./src/screens/admin/AdminAccounts";
 import AdminProfile from "./src/screens/admin/AdminProfile";
 
+// The reset link in the email opens the app as  /?mode=resetPassword&oobCode=...  (web only).
+function readResetCode() {
+  if (Platform.OS !== "web" || typeof window === "undefined") return null;
+  const q = new URLSearchParams(window.location.search);
+  return q.get("mode") === "resetPassword" ? q.get("oobCode") : null;
+}
+
 export default function App() {
   const [booting, setBooting] = useState(true);
   const [session, setSession] = useState(null); // null or { uid, role, name, ... }
@@ -49,6 +57,12 @@ export default function App() {
   const [tab, setTab] = useState("home");
   const [notice, setNotice] = useState(""); // shown on the sign-in screen (for example: you were suspended)
   const [unread, setUnread] = useState(0); // number of unread alerts (students only)
+  const [resetCode, setResetCode] = useState(readResetCode); // set while the "new password" page is open
+
+  // Opening a reset link signs out whoever is signed in on this device, then shows the new-password page.
+  useEffect(() => {
+    if (resetCode) signOutUser();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const open = useCallback((s) => {
     setSession(s);
@@ -118,6 +132,12 @@ export default function App() {
     if (auth.currentUser) open(await buildSession(auth.currentUser));
   };
 
+  const doneReset = () => {
+    if (typeof window !== "undefined") window.history.replaceState({}, "", window.location.pathname);
+    setResetCode(null);
+    setScreen("login");
+  };
+
   const logout = async () => {
     await signOutUser();
     setScreen("login");
@@ -145,7 +165,9 @@ export default function App() {
   // On a wide window the sign-in screen already shows the brand panel, so skip the splash.
   const view = authWide && screen === "splash" ? "login" : screen;
 
-  if (!session) {
+  if (resetCode) {
+    body = <ResetPassword code={resetCode} onDone={doneReset} />;
+  } else if (!session) {
     if (view === "splash") body = <Splash onNext={() => setScreen("login")} />;
     else if (view === "register")
       body = (

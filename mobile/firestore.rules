@@ -84,6 +84,9 @@ service cloud.firestore {
         && request.resource.data.get('suspendMessage', '').size() <= 300
         && (request.resource.data.status == 'Active'
             || (request.resource.data.suspendedAt == request.time
+                // A suspension needs both a reason and a message for the student.
+                && request.resource.data.get('suspendReason', '').size() >= 1
+                && request.resource.data.get('suspendMessage', '').size() >= 1
                 && request.resource.data.suspendPermanent is bool
                 && (request.resource.data.suspendPermanent == true
                     || (request.resource.data.suspendedUntil is timestamp
@@ -112,15 +115,14 @@ service cloud.firestore {
       allow create: if isAdmin()
         && studentNo.matches('^[0-9]{2}-[0-9]{5}$')
         && request.resource.data.keys().hasOnly(['name', 'program', 'yearLevel', 'birthdate', 'contact', 'address', 'guardian', 'guardianContact', 'photo', 'photoUpdatedAt'])
-        && request.resource.data.keys().hasAll(['name', 'program', 'yearLevel', 'birthdate', 'contact', 'address', 'guardian', 'guardianContact'])
+        && request.resource.data.keys().hasAll(['name', 'program', 'yearLevel', 'birthdate', 'contact', 'address', 'guardian', 'guardianContact', 'photo', 'photoUpdatedAt'])
         && validStudent(request.resource.data)
-        // The ID photo (a small JPEG data URI) can be added in the same step. The photo and its time come together.
-        && (!('photo' in request.resource.data)
-            || (request.resource.data.photo is string
-                && request.resource.data.photo.size() <= 700000
-                && request.resource.data.photo.matches('data:image/jpeg;base64,.*')
-                && request.resource.data.photoUpdatedAt == request.time))
-        && (!('photoUpdatedAt' in request.resource.data) || 'photo' in request.resource.data);
+        // The ID photo (a small JPEG data URI) is required, like in the Add student form: the ID cannot be printed without it.
+        // It is saved in the same step, together with its upload time.
+        && request.resource.data.photo is string
+        && request.resource.data.photo.size() <= 700000
+        && request.resource.data.photo.matches('data:image/jpeg;base64,.*')
+        && request.resource.data.photoUpdatedAt == request.time;
       // It can also set or remove the ID photo (a small JPEG data URI) and its upload time.
       allow update: if isAdmin()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'program', 'yearLevel', 'birthdate', 'contact', 'address', 'guardian', 'guardianContact', 'photo', 'photoUpdatedAt'])

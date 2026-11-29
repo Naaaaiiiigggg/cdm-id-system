@@ -97,14 +97,15 @@ const writeLog = (batch, action, target) => {
 const noPermission = (e, text) => (e && e.code === 'permission-denied' ? new Error(text) : e);
 
 // data: { name, program, yearLevel, birthdate, contact, address, guardian, guardianContact } (see cleanStudent)
-// photo (optional): a JPEG data URI made by PhotoUploader. It is saved together with the student, in one step.
+// photo (required): a JPEG data URI made by PhotoUploader. It is saved together with the student, in one step.
 export async function addStudent(studentNo, data, photo) {
+  if (!photo) throw new Error("Add the student's photo first. It is needed to print the ID.");
   const ref = doc(db, 'registrar_students', studentNo);
   if ((await getDoc(ref)).exists()) throw new Error(`${studentNo} is already on the Registrar list.`);
   const batch = writeBatch(db);
-  batch.set(ref, photo ? { ...data, photo, photoUpdatedAt: serverTimestamp() } : data);
+  batch.set(ref, { ...data, photo, photoUpdatedAt: serverTimestamp() });
   writeLog(batch, 'create_registrar_student', studentNo);
-  if (photo) writeLog(batch, 'upload_photo', studentNo);
+  writeLog(batch, 'upload_photo', studentNo);
   try {
     await batch.commit();
   } catch (e) {

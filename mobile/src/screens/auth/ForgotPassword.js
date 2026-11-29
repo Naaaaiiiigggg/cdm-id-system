@@ -5,7 +5,7 @@ import AuthShell from '../../components/AuthShell';
 import Btn from '../../components/Btn';
 import { sendReset } from '../../services/auth';
 import { friendly } from '../../services/errors';
-import { EMAIL_RE } from '../../utils/format';
+import { EMAIL_RE, PASSWORD_RULES } from '../../utils/format';
 import { C, common } from '../../theme';
 
 export default function ForgotPassword({ onBack }) {
@@ -34,6 +34,10 @@ export default function ForgotPassword({ onBack }) {
         <Text style={common.h2}>Forgot password</Text>
       </View>
       <Text style={common.mu}>Enter the personal email you registered with. We will send you a link to set a new password.</Text>
+      <View style={[common.note, { gap: 3 }]}>
+        <Text style={[common.noteTx, { fontWeight: '700' }]}>When you open the link, your new password needs:</Text>
+        {PASSWORD_RULES.map((r) => <Text key={r.key} style={common.noteTx}>• {r.label}</Text>)}
+      </View>
       <Field label="Personal email" placeholder="username@domain.com" keyboardType="email-address" value={email} onChangeText={setEmail} />
       <Text style={common.err}>{err}</Text>
       {sent ? (
