@@ -9,7 +9,7 @@ import { friendly } from "../../services/errors";
 import { common } from "../../theme";
 
 // `notice` is a message to show right away, for example why the student was just signed out (suspended).
-export default function Login({ onRegister, onForgot, notice }) {
+export default function Login({ onRegister, onForgot, onSignedIn, notice }) {
   const [email, setEmail] = useState("");
   const [pw, setPw] = useState("");
   const [err, setErr] = useState(notice || "");
@@ -20,7 +20,8 @@ export default function Login({ onRegister, onForgot, notice }) {
     setBusy(true);
     setErr("");
     try {
-      await signIn(email, pw); // App.js notices the sign-in and opens the right screens
+      const s = await signIn(email, pw); // App.js notices the sign-in and opens the right screens
+      if (onSignedIn) onSignedIn(s); // also covers a registration that was just finished by signing in
     } catch (e) {
       setErr(friendly(e));
       setBusy(false);

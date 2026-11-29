@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
 import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import Field from '../../components/Field';
@@ -7,13 +7,13 @@ import DateField from '../../components/DateField';
 import Btn from '../../components/Btn';
 import Card from '../../components/Card';
 import KV from '../../components/KV';
-import { createLogin, verifyStudent } from '../../services/auth';
+import { checkVerified, completeRegistration, createLogin, sendVerification, verifyStudent } from '../../services/auth';
 import { friendly } from '../../services/errors';
 import { programName, instituteName } from '../../data/programs';
 import { EMAIL_RE, PASSWORD_RULES, STUDENT_NO_RE, formatStudentNo, isStrongPassword, longDate, maskPhone } from '../../utils/format';
 import { C, common } from '../../theme';
 
-// Steps: 1 student number + birthdate, 2 "Is this you?", 3 personal email + password
+// Steps: 1 student number + birthdate, 2 "Is this you?", 3 personal email + password, 4 verify the email
 export default function Register({ onDone, onBack }) {
   const [step, setStep] = useState(1);
   const [num, setNum] = useState('');
@@ -25,6 +25,17 @@ export default function Register({ onDone, onBack }) {
   const [p2, setP2] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');   // step 4: "link sent"
+  const [cool, setCool] = useState(0);    // step 4: seconds until Resend is allowed again
+  const checking = useRef(false);
+  const accountEmail = em.trim().toLowerCase();
+
+  // Resend countdown
+  useEffect(() => {
+    if (cool <= 0) return undefined;
+    const t = setTimeout(() => setCool((c) => c - 1), 1000);
+    return () => clearTimeout(t);
+  }, [cool]);
 
   const verify = async () => {
     if (!STUDENT_NO_RE.test(num)) return setErr('Student number must look like 24-66298.');
@@ -49,13 +60,55 @@ export default function Register({ onDone, onBack }) {
     setBusy(true);
     setErr('');
     try {
-      await createLogin({ studentNo: num, email, password: p1 });
-      onDone();
+      await createLogin({ email, password: p1 });
+      setBusy(false);
+      setStep(4);
+      sendMail();
     } catch (e) {
       setErr(friendly(e));
       setBusy(false);
     }
   };
+
+  // Step 4: email the verification link (also used by Resend)
+  const sendMail = async () => {
+    setErr('');
+    setNote('');
+    try {
+      await sendVerification();
+      setNote('Verification link sent. It can take a minute to arrive.');
+      setCool(60);
+    } catch (e) {
+      setErr(friendly(e));
+    }
+  };
+
+  // Step 4: has the link been opened? quiet = the automatic check every few seconds
+  const confirm = async (quiet) => {
+    if (checking.current) return;
+    checking.current = true;
+    if (!quiet) { setBusy(true); setErr(''); }
+    try {
+      if (await checkVerified()) {
+        await completeRegistration({ studentNo: num });
+        onDone();
+        return; // this screen is closing
+      }
+      if (!quiet) setErr('Your email is not verified yet. Open the link we sent you, then tap this button again.');
+    } catch (e) {
+      if (!quiet || e?.code === 'app/registration-rejected') setErr(friendly(e));
+      if (e?.code === 'app/registration-rejected') setStep(1);
+    }
+    checking.current = false;
+    if (!quiet) setBusy(false);
+  };
+
+  // Step 4: check by itself every 5 seconds, so the student does not have to tap the button
+  useEffect(() => {
+    if (step !== 4) return undefined;
+    const t = setInterval(() => confirm(true), 5000);
+    return () => clearInterval(t);
+  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const Back = ({ onPress, title }) => (
     <View style={common.hd}>
@@ -96,6 +149,23 @@ export default function Register({ onDone, onBack }) {
         <Text style={[common.mu, { marginTop: 10 }]}>These details come from the Registrar and cannot be edited here.</Text>
         <Btn title="Yes, this is me" onPress={() => { setErr(''); setStep(3); }} />
         <Btn title="No, go back" kind="ghost" onPress={() => setStep(1)} />
+      </AuthShell>
+    );
+  }
+
+  if (step === 4) {
+    return (
+      <AuthShell>
+        <View style={common.hd}><Text style={common.h2}>Verify your email</Text></View>
+        <Text style={common.mu}>We sent a verification link to {accountEmail}. Open it, then come back to this screen.</Text>
+        <View style={common.note}>
+          <Text style={common.noteTx}>Can't find it? Check your spam folder. This screen continues by itself once your email is verified, or tap the button below.</Text>
+        </View>
+        {note ? <Text style={{ fontSize: 12, color: '#1F7A4D', marginTop: 8 }}>{note}</Text> : null}
+        <Text style={common.err}>{err}</Text>
+        <Btn title={busy ? 'Checking…' : "I've verified my email"} onPress={busy ? () => {} : () => confirm(false)} />
+        <Btn title={cool > 0 ? `Resend email (${cool}s)` : 'Resend email'} kind="ghost" onPress={cool > 0 ? () => {} : sendMail} />
+        <Btn title="Wrong email? Start over" kind="ghost" onPress={onBack} />
       </AuthShell>
     );
   }

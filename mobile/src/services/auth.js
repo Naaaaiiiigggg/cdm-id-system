@@ -1,5 +1,5 @@
 import {
-  EmailAuthProvider, confirmPasswordReset, deleteUser, linkWithCredential,
+  EmailAuthProvider, applyActionCode, confirmPasswordReset, deleteUser, linkWithCredential,
   signInAnonymously, signInWithEmailAndPassword, signOut, verifyPasswordResetCode,
 } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
@@ -53,7 +53,8 @@ export async function buildSession(user) {
 export async function signIn(email, password) {
   const cred = await signInWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
   try {
-    const s = await buildSession(cred.user);
+    let s = await buildSession(cred.user);
+    if (!s) s = await resumeRegistration(cred.user); // registered earlier but never finished verifying the email
     if (!s) throw new Error('This account is not set up yet. Please contact the Registrar.');
     return s;
   } catch (e) {
@@ -99,7 +100,12 @@ export const finishReset = (code, password) => confirmPasswordReset(auth, code, 
    1. verifyStudent: temporary guest login; Firestore rules confirm student number +
       birthdate against the Registrar record (the list itself is never exposed).
       Then that one record is read for "Is this you?".
-   2. createLogin: the guest is upgraded to a real account with the personal email. */
+   2. createLogin: the guest is upgraded to a real account with the personal email.
+      The email is NOT trusted yet.
+   3. sendVerification: our serverless function (api/send-verification.js) emails a link.
+      The student opens it and VerifyEmail.js confirms the email with Firebase.
+   4. checkVerified + completeRegistration: once Firebase says the email is verified, the student's
+      profile is saved. firestore.rules also require email_verified, so this cannot be skipped. */
 export async function verifyStudent({ studentNo, birthdate }) {
   registering = true;
   if (auth.currentUser && !auth.currentUser.isAnonymous) await signOut(auth);
@@ -118,29 +124,121 @@ export async function verifyStudent({ studentNo, birthdate }) {
   return snap.data();
 }
 
-export async function createLogin({ studentNo, email, password }) {
+// Links the guest to an email + password. The profile is saved later, after the email is verified.
+export async function createLogin({ email, password }) {
   const user = auth.currentUser;
   if (!user) throw new Error('Your session expired. Please start again.');
   await linkWithCredential(user, EmailAuthProvider.credential(email, password));
+}
+
+const VERIFY_API = 'https://cdm-id-pwa.vercel.app/api/send-verification';
+
+// Asks our function to email the verification link to the signed-in account's own email.
+// (The function reads the email from the account, never from this request.)
+export async function sendVerification() {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Your session expired. Please start again.');
+  const token = await user.getIdToken();
+  const origin = typeof window !== 'undefined' && window.location ? window.location.origin : '';
+  let r;
   try {
+    r = await fetch(VERIFY_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ origin }),
+    });
+  } catch (e) {
+    const err = new Error('No connection. Check your internet and try again.');
+    err.code = 'auth/network-request-failed';
+    throw err;
+  }
+  if (r.status === 429) {
+    const err = new Error('Please wait a minute before asking for another email.');
+    err.code = 'auth/too-many-requests';
+    throw err;
+  }
+  if (!r.ok) throw new Error('We could not send the verification email right now. Please try again.');
+}
+
+// Has the student opened the link yet? Refreshes the account and the login token.
+export async function checkVerified() {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Your session expired. Please start again.');
+  await user.reload();
+  if (!user.emailVerified) return false;
+  await user.getIdToken(true); // so the security rules see email_verified = true
+  return true;
+}
+
+// Saves the student's profile. Only works once the email is verified (firestore.rules check it too).
+async function saveProfile(user, studentNo) {
+  const write = () => {
     const batch = writeBatch(db);
     batch.set(doc(db, 'users', user.uid), {
-      role: 'student', status: 'Active', studentNo, email, createdAt: serverTimestamp(),
+      role: 'student', status: 'Active', studentNo, email: user.email, createdAt: serverTimestamp(),
     });
     batch.set(doc(db, 'registered_students', studentNo), { uid: user.uid, createdAt: serverTimestamp() });
-    await batch.commit();
+    return batch.commit();
+  };
+  try {
+    await write();
   } catch (e) {
-    registering = false;
-    await deleteUser(auth.currentUser).catch(() => {});
-    const err = new Error('Registration could not be completed. This student number may already have an account. Please start again.');
-    err.code = 'app/registration-rejected';
-    throw err;
+    if (e?.code !== 'permission-denied') throw e; // for example no connection: the student can just try again
+    try {
+      await user.getIdToken(true); // the login token may not have caught up yet: one more try
+      await write();
+    } catch (e2) {
+      if (e2?.code !== 'permission-denied') throw e2;
+      registering = false;
+      await deleteUser(user).catch(() => {});
+      const err = new Error('Registration could not be completed. This student number may already have an account. Please start again.');
+      err.code = 'app/registration-rejected';
+      throw err;
+    }
   }
 }
 
-// Student leaves the registration screens: remove the temporary guest login.
+export async function completeRegistration({ studentNo }) {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Your session expired. Please start again.');
+  await saveProfile(user, studentNo);
+}
+
+// The student registered earlier, verified the email, but never finished (closed the tab, for example).
+// Signing in finishes it. Returns null when this account is not a half-finished registration.
+async function resumeRegistration(user) {
+  let v;
+  try { v = await getDoc(doc(db, 'verifications', user.uid)); } catch (e) { return null; }
+  if (!v.exists()) return null;
+  await user.reload();
+  if (!user.emailVerified) {
+    let sent = false;
+    try { await sendVerification(); sent = true; } catch (e) { /* the message below still tells them what to do */ }
+    const err = new Error(
+      `Your email is not verified yet. ${sent ? 'We sent a new verification link to' : 'Open the verification link we emailed to'} ${user.email}, then sign in again.`,
+    );
+    err.code = 'app/email-not-verified';
+    throw err;
+  }
+  await user.getIdToken(true);
+  await saveProfile(user, v.data().studentNo);
+  return buildSession(user);
+}
+
+// The verification page (VerifyEmail.js) uses this. A link works only once, so the result is remembered
+// (otherwise a development double-run of the page would use the link up and show a false error).
+const confirmed = {};
+export function confirmEmail(code) {
+  if (!confirmed[code]) confirmed[code] = applyActionCode(auth, code);
+  return confirmed[code];
+}
+
+// Student leaves the registration screens. A guest or a not-yet-verified account is removed;
+// a verified account without a profile just signs out (signing in later finishes the registration).
 export async function cancelRegistration() {
   registering = false;
   const u = auth.currentUser;
-  if (u && u.isAnonymous) await deleteUser(u).catch(() => signOut(auth));
+  if (!u) return;
+  if (u.isAnonymous || !u.emailVerified) await deleteUser(u).catch(() => signOut(auth));
+  else await signOut(auth).catch(() => {});
 }

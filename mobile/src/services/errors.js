@@ -3,7 +3,7 @@ export function friendly(e) {
   const c = e?.code || '';
   if (c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found'))
     return 'Incorrect email or password.';
-  if (c.includes('email-already-in-use')) return 'This email already has an account. Sign in instead.';
+  if (c.includes('email-already-in-use')) return 'This email already has an account. Sign in instead. (If you never finished verifying it, signing in sends you a new link.)';
   if (c.includes('invalid-email')) return 'Enter a valid email address.';
   if (c.includes('weak-password')) return 'Password is too weak. Use at least 8 characters with an uppercase letter, a lowercase letter, a number and a symbol.';
   if (c.includes('expired-action-code')) return 'This reset link has expired. Go back and request a new one.';
