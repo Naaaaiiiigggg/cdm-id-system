@@ -10,22 +10,34 @@
 //   SMTP_USER                 Gmail address that sends the emails
 //   SMTP_PASS                 Gmail App Password (needs 2-step verification on)
 //   SITE_URL                  optional, default https://cdm-id-pwa.vercel.app
-const admin = require('firebase-admin');
+const { initializeApp, getApps, cert } = require('firebase-admin/app');
+const { getAuth } = require('firebase-admin/auth');
 const nodemailer = require('nodemailer');
 
 const SITE = (process.env.SITE_URL || 'https://cdm-id-pwa.vercel.app').replace(/\/$/, '');
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-if (!admin.apps.length) {
-  admin.initializeApp({
-    credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)),
-  });
+// Set up Firebase Admin and the mailer on first use, with clear errors if a setting is missing.
+let mailer;
+function init() {
+  const missing = ['FIREBASE_SERVICE_ACCOUNT', 'SMTP_USER', 'SMTP_PASS'].filter((k) => !process.env[k]);
+  if (missing.length) throw new Error('Missing environment variables: ' + missing.join(', '));
+  if (!getApps().length) {
+    let key;
+    try {
+      key = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+    } catch (e) {
+      throw new Error('FIREBASE_SERVICE_ACCOUNT is not valid JSON (paste the whole key file contents)');
+    }
+    initializeApp({ credential: cert(key) });
+  }
+  if (!mailer) {
+    mailer = nodemailer.createTransport({
+      service: 'gmail',
+      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
+    });
+  }
 }
-
-const mailer = nodemailer.createTransport({
-  service: 'gmail',
-  auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
-});
 
 // Very small per-instance throttle: 1 request per email per 60 s (demo-level protection against spam).
 const lastSent = new Map();
@@ -64,8 +76,9 @@ module.exports = async (req, res) => {
   lastSent.set(email, now);
 
   try {
+    init();
     // Firebase creates the one-time code; we only reuse its code, not its link.
-    const link = await admin.auth().generatePasswordResetLink(email);
+    const link = await getAuth().generatePasswordResetLink(email);
     const code = new URL(link).searchParams.get('oobCode');
     const url = `${SITE}/?mode=resetPassword&oobCode=${encodeURIComponent(code)}`;
     await mailer.sendMail({
@@ -78,7 +91,7 @@ module.exports = async (req, res) => {
   } catch (e) {
     // Unknown email, Firebase error or mail error: log the reason (never the link) and answer the same,
     // so nobody can use this endpoint to find out which emails are registered.
-    console.error('send-reset failed:', e.code || e.message);
+    console.error('send-reset failed:', e.code || '', e.message);
   }
   return res.status(200).json({ ok: true });
 };
