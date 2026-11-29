@@ -1,6 +1,6 @@
 import {
-  EmailAuthProvider, deleteUser, linkWithCredential, sendPasswordResetEmail,
-  signInAnonymously, signInWithEmailAndPassword, signOut,
+  EmailAuthProvider, confirmPasswordReset, deleteUser, linkWithCredential, sendPasswordResetEmail,
+  signInAnonymously, signInWithEmailAndPassword, signOut, verifyPasswordResetCode,
 } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { auth, db } from './firebase';
@@ -65,6 +65,12 @@ export async function signIn(email, password) {
 export const signOutUser = () => signOut(auth);
 
 export const sendReset = (email) => sendPasswordResetEmail(auth, email.trim().toLowerCase());
+
+// The reset link in the email opens our own page (ResetPassword.js) with a one-time code.
+// checkResetCode: is the code still valid? Resolves with the account's email.
+// finishReset: saves the new password (the code can be used only once).
+export const checkResetCode = (code) => verifyPasswordResetCode(auth, code);
+export const finishReset = (code, password) => confirmPasswordReset(auth, code, password);
 
 /* Registration
    1. verifyStudent: temporary guest login; Firestore rules confirm student number +

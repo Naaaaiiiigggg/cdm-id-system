@@ -9,7 +9,7 @@ import { useWide } from '../utils/wide';
 import { C, common } from '../theme';
 
 // Pop-up form: add a student to the Registrar list. The student can then register with their number and birthdate.
-// In the browser the Registrar also chooses the student's ID photo here (required), so it is saved in the same step.
+// The Registrar also chooses the student's ID photo here (required, browser only), so it is saved in the same step.
 export default function AddStudentModal({ visible, onClose, onSaved }) {
   const wide = useWide();
   const { height: winH } = useWindowDimensions();
@@ -21,9 +21,11 @@ export default function AddStudentModal({ visible, onClose, onSaved }) {
   if (!visible) return <Modal visible={false} transparent />;
 
   const save = async (data, studentNo) => {
-    // The ID cannot be printed without a photo, so it is required here (in the browser, where the photo can be chosen).
-    if (Platform.OS === 'web' && !photo) {
-      setErr("Add the student's photo first. It is needed to print the ID.");
+    // The ID cannot be printed without a photo, so it is required (firestore.rules require it too).
+    if (!photo) {
+      setErr(Platform.OS === 'web'
+        ? "Add the student's photo first. It is needed to print the ID."
+        : 'A photo is required, and it can only be added in the web version of the app.');
       return;
     }
     setBusy(true);
