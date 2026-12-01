@@ -34,7 +34,7 @@ def create_request(payload: RequestCreate, user: dict = Depends(get_current_user
     else:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Not allowed")
 
-       # Business rule: one active request at a time.
+    # Business rule: one active request at a time.
     for d in db.collection(COL).where("uid", "==", uid).stream():
         if d.to_dict().get("status") not in config.DONE_STAGES:
             raise HTTPException(status.HTTP_409_CONFLICT, f"There is already an active request ({d.id})")
@@ -142,7 +142,7 @@ def update_status(request_no: str, payload: RequestStatusUpdate, background: Bac
         message = f"The Registrar left a note on your request {request_no}."
     if note:
         message += f" Note: {note}"
-        _, alert_ref = db.collection("notifications").add({
+    _, alert_ref = db.collection("notifications").add({
         "uid": current["uid"], "requestNo": request_no, "createdAt": SERVER_TIMESTAMP, "message": message[:600],
     })
     # Email the student too: ask the web app's Vercel function to send this alert. It runs after the response

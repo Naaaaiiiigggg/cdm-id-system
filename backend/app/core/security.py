@@ -20,7 +20,7 @@ def get_current_user(token: str | None = Depends(oauth2)) -> dict:
     if not token:
         raise _unauthorized("Missing Bearer token")
     try:
-        decoded = auth.verify_id_token(token)  # decodes the Firebase JWT
+       decoded = auth.verify_id_token(token, clock_skew_seconds=10)  # allows a few seconds of clock difference 
     except Exception:
         raise _unauthorized("Invalid or expired Bearer token")
 
