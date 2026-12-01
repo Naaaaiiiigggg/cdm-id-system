@@ -53,6 +53,26 @@ export async function getMyMedia(studentNo) {
 const DONE = ['Claimed', 'Rejected'];
 export const activeRequest = (list) => list.find((r) => !DONE.includes(r.status)) || null;
 
+// Asks our function (api/send-request-received.js) to email the student a confirmation and save an in-app alert.
+// The request is already saved when this runs, so a failure here (no connection, mail server down) is only
+// logged: it must never make the submit look like it failed.
+const RECEIVED_API = 'https://cdm-id-pwa.vercel.app/api/send-request-received';
+async function emailReceived(requestNo) {
+  try {
+    const user = auth.currentUser;
+    if (!user) return;
+    const token = await user.getIdToken();
+    const r = await fetch(RECEIVED_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ requestNo }),
+    });
+    if (!r.ok) console.warn(`Confirmation email was not sent (HTTP ${r.status}).`);
+  } catch (e) {
+    console.warn('Confirmation email was not sent:', e.message);
+  }
+}
+
 // Creates the student's ID request. Returns the request number.
 export async function submitRequest({ uid, studentNo, type, reason }) {
   if (activeRequest(await getMyRequests(uid))) {
@@ -64,6 +84,7 @@ export async function submitRequest({ uid, studentNo, type, reason }) {
   await setDoc(doc(db, 'requests', requestNo), {
     uid, studentNo, requestNo, type, reason, status: 'Submitted', createdAt: serverTimestamp(),
   });
+  emailReceived(requestNo); // not awaited: the student's screen does not wait for the mail server
   return requestNo;
 }
 
