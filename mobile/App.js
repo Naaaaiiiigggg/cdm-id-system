@@ -42,6 +42,7 @@ import StudentProfile from "./src/screens/student/StudentProfile";
 import AdminDashboard from "./src/screens/admin/AdminDashboard";
 import AdminRequests from "./src/screens/admin/AdminRequests";
 import AdminAccounts from "./src/screens/admin/AdminAccounts";
+import AdminActivity from "./src/screens/admin/AdminActivity";
 import AdminProfile from "./src/screens/admin/AdminProfile";
 
 // The reset link in the email opens the app as  /?mode=resetPassword&oobCode=...  (web only).
@@ -218,6 +219,7 @@ export default function App() {
       dash: <AdminDashboard onOpenRequests={openRequests} />,
       list: <AdminRequests initialStatus={reqStatus} />,
       accts: <AdminAccounts />,
+      log: <AdminActivity />,
       aprof: <AdminProfile me={session} onLogout={logout} />,
     }[tab];
   } else {

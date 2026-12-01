@@ -68,6 +68,8 @@ export async function suspendAccount(account, { reason, message, until, permanen
   batch.set(doc(collection(db, 'audit_logs')), {
     action: permanent ? 'suspend:permanent' : 'suspend:temporary', target: account.studentNo,
     by: admin.uid, byEmail: admin.email, createdAt: serverTimestamp(),
+    // the Activity log shows the reason and, for a temporary suspension, the end date
+    detail: { reason: String(reason).slice(0, 100), permanent: !!permanent, ...(permanent ? {} : { until: Timestamp.fromDate(until) }) },
   });
   await batch.commit();
 }
@@ -87,12 +89,16 @@ export async function reactivateAccount(account) {
 // ---------------- Registrar list: add, edit, delete (admin only) ----------------
 // These write to registrar_students. firestore.rules check the same rules again on the server.
 
-const writeLog = (batch, action, target) => {
+// detail (optional): extra facts for the Activity log. For the Registrar list we keep the student's name,
+// so the log still says who it was after the record is deleted.
+const writeLog = (batch, action, target, detail) => {
   const admin = auth.currentUser;
   batch.set(doc(collection(db, 'audit_logs')), {
     action, target, by: admin.uid, byEmail: admin.email, createdAt: serverTimestamp(),
+    ...(detail ? { detail } : {}),
   });
 };
+const nameDetail = (name) => (name ? { name: String(name).slice(0, 120) } : undefined);
 
 const noPermission = (e, text) => (e && e.code === 'permission-denied' ? new Error(text) : e);
 
@@ -104,8 +110,8 @@ export async function addStudent(studentNo, data, photo) {
   if ((await getDoc(ref)).exists()) throw new Error(`${studentNo} is already on the Registrar list.`);
   const batch = writeBatch(db);
   batch.set(ref, { ...data, photo, photoUpdatedAt: serverTimestamp() });
-  writeLog(batch, 'create_registrar_student', studentNo);
-  writeLog(batch, 'upload_photo', studentNo);
+  writeLog(batch, 'create_registrar_student', studentNo, nameDetail(data.name));
+  writeLog(batch, 'upload_photo', studentNo, nameDetail(data.name));
   try {
     await batch.commit();
   } catch (e) {
@@ -116,7 +122,7 @@ export async function addStudent(studentNo, data, photo) {
 export async function updateStudent(studentNo, data) {
   const batch = writeBatch(db);
   batch.update(doc(db, 'registrar_students', studentNo), data);
-  writeLog(batch, 'update_registrar_student', studentNo);
+  writeLog(batch, 'update_registrar_student', studentNo, nameDetail(data.name));
   try {
     await batch.commit();
   } catch (e) {
@@ -126,9 +132,12 @@ export async function updateStudent(studentNo, data) {
 
 // Only works for a student who has no account yet (the rules refuse it otherwise).
 export async function deleteStudent(studentNo) {
+  const ref = doc(db, 'registrar_students', studentNo);
+  let name = '';
+  try { name = (await getDoc(ref)).data()?.name || ''; } catch (e) { /* the log still works without the name */ }
   const batch = writeBatch(db);
-  batch.delete(doc(db, 'registrar_students', studentNo));
-  writeLog(batch, 'delete_registrar_student', studentNo);
+  batch.delete(ref);
+  writeLog(batch, 'delete_registrar_student', studentNo, nameDetail(name));
   try {
     await batch.commit();
   } catch (e) {

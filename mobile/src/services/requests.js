@@ -179,6 +179,7 @@ export async function updateRequest(request, { status, note, pickup }) {
   batch.set(doc(collection(db, 'audit_logs')), {
     action: statusChanged ? `set_status:${status}` : pickupChanged ? 'set_pickup' : 'set_note', target: request.requestNo,
     by: admin.uid, byEmail: admin.email, createdAt: serverTimestamp(),
+    ...(statusChanged ? { detail: { from: request.status, to: status } } : {}), // shown in the Activity log as "from -> to"
   });
   await batch.commit();
    emailStudent(alertRef.id); // not awaited: the Registrar's screen does not wait for the mail server
