@@ -63,6 +63,7 @@ export default function App() {
   const [session, setSession] = useState(null); // null or { uid, role, name, ... }
   const [screen, setScreen] = useState("splash"); // splash | login | register | forgot
   const [tab, setTab] = useState("home");
+  const [reqStatus, setReqStatus] = useState("All"); // status the Requests tab opens with (set by the Dashboard counters)
   const [notice, setNotice] = useState(""); // shown on the sign-in screen (for example: you were suspended)
   const [unread, setUnread] = useState(0); // number of unread alerts (students only)
   const [resetCode, setResetCode] = useState(readResetCode); // set while the "new password" page is open
@@ -147,6 +148,10 @@ export default function App() {
     setScreen("login");
   };
 
+  // Normal tab change: the Requests tab opens unfiltered. A Dashboard counter opens it already filtered.
+  const goTab = (t) => { setReqStatus("All"); setTab(t); };
+  const openRequests = (status) => { setReqStatus(status); setTab("list"); };
+
   const doneVerify = () => {
     if (typeof window !== "undefined") window.history.replaceState({}, "", window.location.pathname);
     setVerifyCode(null);
@@ -210,8 +215,8 @@ export default function App() {
   } else if (session.role === "admin") {
     tabs = ADMIN_TABS;
     body = {
-      dash: <AdminDashboard />,
-      list: <AdminRequests />,
+      dash: <AdminDashboard onOpenRequests={openRequests} />,
+      list: <AdminRequests initialStatus={reqStatus} />,
       accts: <AdminAccounts />,
       aprof: <AdminProfile me={session} onLogout={logout} />,
     }[tab];
@@ -244,7 +249,7 @@ export default function App() {
               compact={short}
               tabs={tabs}
               tab={tab}
-              setTab={setTab}
+              setTab={goTab}
               badges={{ notif: tab === "notif" ? 0 : unread }}
               subtitle={session.role === "admin" ? "Registrar" : "Student"}
             />
@@ -269,7 +274,7 @@ export default function App() {
             <TabBar
               tabs={tabs}
               tab={tab}
-              setTab={setTab}
+              setTab={goTab}
               badges={{ notif: tab === "notif" ? 0 : unread }}
             />
           )}

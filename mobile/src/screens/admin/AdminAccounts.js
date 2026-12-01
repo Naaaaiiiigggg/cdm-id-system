@@ -6,13 +6,16 @@ import Card from '../../components/Card';
 import Pill from '../../components/Pill';
 import AccountModal from '../../components/AccountModal';
 import AddStudentModal from '../../components/AddStudentModal';
+import Pager from '../../components/Pager';
 import useLoad from '../../utils/useLoad';
+import usePaged from '../../utils/usePaged';
 import { listAccounts } from '../../services/students';
 import { useWide } from '../../utils/wide';
 import { fmtLong } from '../../utils/suspension';
 import { C, common } from '../../theme';
 
 const FILTERS = ['All', 'Active', 'Suspended', 'Not registered', 'No photo'];
+const PAGE_SIZE = 10;
 const matchesFilter = (a, f) => f === 'All' || (f === 'No photo' ? !a.photo : a.status === f);
 
 // "Permanent" / "Until December 1, 2026" under a suspended student's status
@@ -39,11 +42,12 @@ export default function AdminAccounts() {
     if (!needle) return true;
     return [a.name, a.studentNo, a.email, a.program].some((v) => (v || '').toLowerCase().includes(needle));
   });
+  const paged = usePaged(list, PAGE_SIZE, `${filter}|${needle}`);
   // keep the pop-up showing the freshest copy of the selected student
   const current = sel ? all.find((a) => a.studentNo === sel.studentNo) || sel : null;
 
   return (
-    <Page title="Accounts" load={load}>
+    <Page title="Accounts" load={load} scrollKey={paged.page}>
       <View style={styles.topRow}>
         <TextInput
           style={[styles.search, { flex: 1, marginTop: 0 }, wide && { maxWidth: 520 }]} placeholder="Search name, student no. or email"
@@ -78,14 +82,14 @@ export default function AdminAccounts() {
               <View style={{ width: 18 }} />
             </View>
           ) : null}
-          {list.map((a, i) => (
+          {paged.rows.map((a, i) => (
             <Pressable
               key={a.studentNo}
               onPress={() => setSel(a)}
               style={({ pressed, hovered }) => [
                 common.listRow,
                 { paddingHorizontal: 14 },
-                i === list.length - 1 && { borderBottomWidth: 0 },
+                i === paged.rows.length - 1 && { borderBottomWidth: 0 },
                 (pressed || hovered) && { backgroundColor: C.g1 },
               ]}
             >
@@ -117,6 +121,7 @@ export default function AdminAccounts() {
           ))}
         </Card>
       )}
+      <Pager {...paged} onChange={paged.setPage} />
 
       <AccountModal
         account={current}
