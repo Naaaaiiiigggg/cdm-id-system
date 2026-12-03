@@ -226,6 +226,18 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ---------- push_tokens: one document per device, named by its FCM token ----------
+    // A student saves their own device so the Registrar's updates can be pushed to it.
+    // Only our server (Admin SDK) reads other people's tokens to send; nobody can list them here.
+    match /push_tokens/{token} {
+      allow create, update: if isActiveStudent()
+        && request.resource.data.keys().hasOnly(['uid', 'createdAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.createdAt == request.time;
+      allow get, delete: if signedIn() && resource.data.uid == request.auth.uid;
+      allow list: if false;
+    }
+
     match /audit_logs/{id} {
       // "detail" is optional: the facts the Activity log shows (status from/to, suspension reason and end date, student name).
       function validDetail(d) {

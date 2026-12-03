@@ -49,3 +49,34 @@ self.addEventListener('fetch', (event) => {
   // Everything else from our own address (icons, manifest): network first, saved copy if offline.
   event.respondWith(fetch(req).catch(() => caches.match(req)));
 });
+
+// ---------- Push notifications (Firebase Cloud Messaging) ----------
+// api/send-push.js sends the title, text and request number. We show them here, so it looks the same everywhere.
+// (Messages typed in the Firebase Console's "Send test message" arrive as a notification object, which we also read.)
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try { payload = event.data ? event.data.json() : {}; } catch (e) { payload = {}; }
+  const n = payload.notification || {};
+  const d = payload.data || {};
+  const title = n.title || d.title || 'CdM Student ID';
+  event.waitUntil(self.registration.showNotification(title, {
+    body: n.body || d.body || 'You have a new update about your ID request.',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
+    tag: d.requestNo || 'cdm-update', // a newer update for the same request replaces the older one
+    renotify: true,
+    data: { url: d.url || '/' },
+  }));
+});
+
+// Tapping the notification brings the app to the front (or opens it).
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || '/';
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+      for (const c of list) { if ('focus' in c) return c.focus(); }
+      return self.clients.openWindow(url);
+    }),
+  );
+});

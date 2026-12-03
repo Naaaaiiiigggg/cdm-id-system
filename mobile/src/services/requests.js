@@ -131,6 +131,24 @@ const pickupSentence = (p) => {
 // The update is already saved when this runs, so a failure here (no connection, mail server down) is only
 // logged: it must never make the Registrar's update look like it failed. The student still sees the alert in the app.
 const NOTIFY_API = 'https://cdm-id-pwa.vercel.app/api/send-notification';
+// Same idea for the push notification (our function api/send-push.js). EXPO_PUBLIC_API_BASE lets you point it at
+// a Vercel preview or `vercel dev` while testing; it defaults to the live site.
+const PUSH_API = `${(process.env.EXPO_PUBLIC_API_BASE || 'https://cdm-id-pwa.vercel.app').replace(/[/]+$/, '')}/api/send-push`;
+async function pushStudent(alertId) {
+  try {
+    const user = auth.currentUser;
+    if (!user) return;
+    const token = await user.getIdToken();
+    const r = await fetch(PUSH_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ notificationId: alertId }),
+    });
+    if (!r.ok) console.warn(`Push notification was not sent (HTTP ${r.status}).`);
+  } catch (e) {
+    console.warn('Push notification was not sent:', e.message);
+  }
+}
 async function emailStudent(alertId) {
   try {
     const user = auth.currentUser;
@@ -204,4 +222,5 @@ export async function updateRequest(request, { status, note, pickup }) {
   });
   await batch.commit();
    emailStudent(alertRef.id); // not awaited: the Registrar's screen does not wait for the mail server
+  pushStudent(alertRef.id); // same: best effort, never blocks or fails the update
 }

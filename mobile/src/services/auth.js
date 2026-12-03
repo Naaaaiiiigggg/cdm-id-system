@@ -5,6 +5,7 @@ import {
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { CLEARED, studentNotice, suspensionEnded } from '../utils/suspension';
+import { forgetPushDevice } from './push';
 
 // While a student is registering, the app must not jump into the main screens
 // until the "Is this you?" confirmation has been shown.
@@ -63,7 +64,11 @@ export async function signIn(email, password) {
   }
 }
 
-export const signOutUser = () => signOut(auth);
+// Before signing out, stop pushes to this device so the next person using it does not get this student's alerts.
+export const signOutUser = async () => {
+  await forgetPushDevice().catch(() => {});
+  return signOut(auth);
+};
 
 // Firebase's own reset email can't point to our page (custom action URL is blocked on this project),
 // so our serverless function (api/send-reset.js) creates the reset code and emails the link itself.

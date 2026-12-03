@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Text, View } from 'react-native';
 import Page from '../../components/Page';
 import Card from '../../components/Card';
+import PushCard from '../../components/PushCard';
 import useLoad from '../../utils/useLoad';
 import { getMyAlerts, markAlertsRead } from '../../services/requests';
 import { formatDate } from '../../utils/format';
@@ -19,6 +20,7 @@ export default function StudentAlerts({ me }) {
 
   return (
     <Page title="Alerts" load={load} narrow>
+      <PushCard uid={me.uid} />
       {list.length === 0 && <Card><Text style={common.mu}>No alerts yet.</Text></Card>}
       {list.map((a) => (
         <Card key={a.id}>
