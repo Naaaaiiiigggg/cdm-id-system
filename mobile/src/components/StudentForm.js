@@ -3,6 +3,7 @@ import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import Field from "./Field";
 import DateField from "./DateField";
 import Btn from "./Btn";
+import AddressPicker from "./AddressPicker";
 import { PROGRAMS } from "../data/programs";
 import {
   EMPTY_STUDENT,
@@ -117,14 +118,7 @@ export default function StudentForm({
         keyboardType="phone-pad"
         maxLength={11}
       />
-      <Field
-        label="Address"
-        placeholder="Street, barangay, city"
-        value={f.address}
-        onChangeText={set("address")}
-        autoCapitalize="sentences"
-        maxLength={150}
-      />
+      <AddressPicker value={f.address} onChange={set("address")} />
       <Field
         label="Guardian's name"
         value={f.guardian}

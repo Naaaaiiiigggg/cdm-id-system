@@ -37,6 +37,7 @@ export function validateStudent(f, isNew) {
   if (!realPastDate(f.birthdate)) return 'Choose a real birthdate that is not in the future.';
   if (!PHONE.test(f.contact)) return 'Contact number must be 11 digits starting with 09.';
   const address = f.address.trim();
+  if (!address) return 'Complete the address: province, city, barangay and street.';
   if (address.length < 5 || address.length > 150) return 'Address must be 5 to 150 characters.';
   const guardian = f.guardian.trim();
   if (guardian.length < 2 || guardian.length > 80) return "Write the guardian's name.";
