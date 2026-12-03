@@ -11,13 +11,28 @@ const POINTS = [
 ];
 
 // Wraps the sign-in, register and forgot-password screens.
-// Phone / narrow window: the same scrolling page as before.
+// Phone / narrow window: the same scrolling page as before. With `brand`, the phone layout gets a green
+// header band and the form sits on a white sheet that overlaps it (used by the sign-in screen).
 // Wide browser window: a green brand panel on the left and the form in a card on the right.
-export default function AuthShell({ children }) {
+export default function AuthShell({ children, brand = false }) {
   const wide = useWideWindow();
   const short = useShort(); // a phone on its side: a smaller brand panel and a tighter form
 
   if (!wide) {
+    if (brand) {
+      return (
+        <ScrollView contentContainerStyle={styles.mobilePage} keyboardShouldPersistTaps="handled">
+          <View style={styles.band}>
+            <View style={styles.bandCircleA} />
+            <View style={styles.bandCircleB} />
+            <Logo size={72} />
+            <Text style={styles.bandInst}>COLEGIO DE MONTALBAN</Text>
+            <Text style={styles.bandTitle}>Student Identification System</Text>
+          </View>
+          <View style={styles.sheet}>{children}</View>
+        </ScrollView>
+      );
+    }
     return <ScrollView contentContainerStyle={common.pad} keyboardShouldPersistTaps="handled">{children}</ScrollView>;
   }
 
@@ -61,4 +76,13 @@ const styles = StyleSheet.create({
   pointTx: { color: '#E4EFE9', fontSize: 14 },
   formWrap: { flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 32 },
   formBox: { width: '100%', maxWidth: 460, backgroundColor: C.sf, borderRadius: 20, borderWidth: 1, borderColor: C.ln, padding: 30 },
+
+  // Phone layout with `brand`
+  mobilePage: { flexGrow: 1, backgroundColor: C.bg, paddingBottom: 30 },
+  band: { backgroundColor: C.g9, alignItems: 'center', paddingTop: 36, paddingBottom: 56, paddingHorizontal: 24, overflow: 'hidden' },
+  bandCircleA: { position: 'absolute', width: 240, height: 240, borderRadius: 120, backgroundColor: 'rgba(255,255,255,0.04)', right: -110, top: -110 },
+  bandCircleB: { position: 'absolute', width: 180, height: 180, borderRadius: 90, backgroundColor: 'rgba(242,194,48,0.08)', left: -80, bottom: -90 },
+  bandInst: { color: C.gold, letterSpacing: 2, fontSize: 11, fontWeight: '700', marginTop: 14 },
+  bandTitle: { color: '#fff', fontSize: 20, fontWeight: '800', marginTop: 6, textAlign: 'center' },
+  sheet: { backgroundColor: C.sf, marginTop: -28, marginHorizontal: 16, borderRadius: 24, borderWidth: 1, borderColor: C.ln, padding: 24 },
 });

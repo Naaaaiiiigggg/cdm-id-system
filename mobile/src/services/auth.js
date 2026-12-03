@@ -1,6 +1,6 @@
 import {
-  EmailAuthProvider, applyActionCode, confirmPasswordReset, deleteUser, linkWithCredential,
-  signInAnonymously, signInWithEmailAndPassword, signOut, verifyPasswordResetCode,
+  EmailAuthProvider, GoogleAuthProvider, applyActionCode, confirmPasswordReset, deleteUser, linkWithCredential,
+  linkWithPopup, signInAnonymously, signInWithEmailAndPassword, signInWithPopup, signOut, unlink, verifyPasswordResetCode,
 } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { auth, db } from './firebase';
@@ -63,6 +63,75 @@ export async function signIn(email, password) {
     throw e;
   }
 }
+
+/* Google sign-in (web / PWA). Uses Firebase's popup, so no Google SDK or native build is needed.
+   Only an account that is already linked to a student profile can sign in this way. A Google account
+   without a profile is signed out again, so this never starts a registration. */
+const NOT_LINKED = 'This Google account is not linked to a student account yet. Sign in with your email and password first, then link Google in your profile.';
+
+function googleProvider() {
+  const p = new GoogleAuthProvider();
+  p.setCustomParameters({ prompt: 'select_account' });
+  return p;
+}
+
+// Turns Firebase's popup errors into messages a student can act on.
+function googleError(e) {
+  const msgs = {
+    'auth/popup-closed-by-user': 'The Google sign-in window was closed. Please try again.',
+    'auth/cancelled-popup-request': 'Please try again.',
+    'auth/popup-blocked': 'Your browser blocked the Google sign-in window. Allow pop-ups for this site and try again.',
+    'auth/account-exists-with-different-credential': NOT_LINKED,
+    'auth/credential-already-in-use': 'This Google account is already linked to another account.',
+    'auth/network-request-failed': 'No connection. Check your internet and try again.',
+  };
+  const err = new Error(msgs[e?.code] || 'Google sign-in did not work. Please try again.');
+  err.code = e?.code || 'app/google-failed';
+  return err;
+}
+
+export async function signInWithGoogle() {
+  let cred;
+  try {
+    cred = await signInWithPopup(auth, googleProvider());
+  } catch (e) {
+    throw googleError(e);
+  }
+  try {
+    const s = await buildSession(cred.user);
+    if (!s) {
+      const err = new Error(NOT_LINKED);
+      err.code = 'app/google-not-linked';
+      throw err;
+    }
+    return s;
+  } catch (e) {
+    // Sign out only. The account is not deleted here, so a half-finished registration is never lost.
+    await signOut(auth).catch(() => {});
+    throw e;
+  }
+}
+
+// A signed-in student links their Google account. The Google email must be the same as the account's email.
+export async function linkGoogleAccount() {
+  const user = auth.currentUser;
+  if (!user || user.isAnonymous) throw new Error('Your session expired. Please sign in again.');
+  let cred;
+  try {
+    cred = await linkWithPopup(user, googleProvider());
+  } catch (e) {
+    throw googleError(e);
+  }
+  const g = cred.user.providerData.find((p) => p.providerId === 'google.com');
+  if (!g || (g.email || '').toLowerCase() !== (user.email || '').toLowerCase()) {
+    await unlink(cred.user, 'google.com').catch(() => {});
+    const err = new Error('Use the Google account with the same email you registered with.');
+    err.code = 'app/google-email-mismatch';
+    throw err;
+  }
+}
+
+export const hasGoogleLinked = () => !!auth.currentUser?.providerData.some((p) => p.providerId === 'google.com');
 
 // Before signing out, stop pushes to this device so the next person using it does not get this student's alerts.
 export const signOutUser = async () => {

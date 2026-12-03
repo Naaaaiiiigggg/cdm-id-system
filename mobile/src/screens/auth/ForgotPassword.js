@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import Field from '../../components/Field';
 import AuthShell from '../../components/AuthShell';
 import Btn from '../../components/Btn';
@@ -8,7 +8,9 @@ import { friendly } from '../../services/errors';
 import { EMAIL_RE, PASSWORD_RULES } from '../../utils/format';
 import { C, common } from '../../theme';
 
-export default function ForgotPassword({ onBack }) {
+// The forgot-password form on its own, without a page wrapper.
+// The sign-in card shows it inside its sheet; `onBack` returns to sign-in.
+export function ForgotPasswordForm({ onBack }) {
   const [email, setEmail] = useState('');
   const [err, setErr] = useState('');
   const [sent, setSent] = useState(false);
@@ -28,7 +30,7 @@ export default function ForgotPassword({ onBack }) {
   };
 
   return (
-    <AuthShell>
+    <>
       <View style={common.hd}>
         <TouchableOpacity style={common.bk} onPress={onBack}><Text style={common.bkTx}>‹</Text></TouchableOpacity>
         <Text style={common.h2}>Forgot password</Text>
@@ -46,6 +48,15 @@ export default function ForgotPassword({ onBack }) {
         </View>
       ) : null}
       <Btn title={busy ? 'Sending…' : 'Send reset link'} onPress={busy ? () => {} : send} />
+    </>
+  );
+}
+
+// The full-page version, still used by App.js for the "forgot" route.
+export default function ForgotPassword({ onBack }) {
+  return (
+    <AuthShell>
+      <ForgotPasswordForm onBack={onBack} />
     </AuthShell>
   );
 }

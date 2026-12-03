@@ -18,6 +18,7 @@ import {
   cancelRegistration,
   finishRegistration,
   isRegistering,
+  signInWithGoogle,
   signOutUser,
 } from "./src/services/auth";
 import { studentNotice } from "./src/utils/suspension";
@@ -210,6 +211,7 @@ export default function App() {
           notice={notice}
           onRegister={() => setScreen("register")}
           onForgot={() => setScreen("forgot")}
+          onGoogle={signInWithGoogle}
           onSignedIn={open}
         />
       );
