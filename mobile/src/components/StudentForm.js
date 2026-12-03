@@ -49,7 +49,7 @@ export default function StudentForm({
       {isNew ? (
         <Field
           label="Student number"
-          placeholder="e.g. 24-66298"
+          placeholder="e.g. 00-00000"
           value={f.studentNo}
           onChangeText={(t) => set("studentNo")(formatStudentNo(t))}
           keyboardType="number-pad"

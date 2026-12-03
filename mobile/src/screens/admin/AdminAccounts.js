@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import Page from '../../components/Page';
 import Card from '../../components/Card';
 import Pill from '../../components/Pill';
 import AccountModal from '../../components/AccountModal';
 import AddStudentModal from '../../components/AddStudentModal';
+import ImportStudentsModal from '../../components/ImportStudentsModal';
 import Pager from '../../components/Pager';
 import useLoad from '../../utils/useLoad';
 import usePaged from '../../utils/usePaged';
@@ -32,6 +33,7 @@ export default function AdminAccounts() {
   const [filter, setFilter] = useState('All');
   const [sel, setSel] = useState(null);
   const [adding, setAdding] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [flash, setFlash] = useState('');
 
   const all = load.data || [];
@@ -57,6 +59,12 @@ export default function AdminAccounts() {
           <Feather name="user-plus" size={16} color="#fff" />
           <Text style={styles.addTx}>{wide ? 'Add student' : 'Add'}</Text>
         </TouchableOpacity>
+        {Platform.OS === 'web' ? (
+          <TouchableOpacity style={styles.importBtn} onPress={() => { setFlash(''); setImporting(true); }}>
+            <Feather name="upload" size={16} color={C.g7} />
+            <Text style={styles.importTx}>{wide ? 'Import CSV' : 'Import'}</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
       {flash ? <Text style={styles.flash}>{flash}</Text> : null}
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 10 }} contentContainerStyle={{ gap: 8 }}>
@@ -129,6 +137,12 @@ export default function AdminAccounts() {
         onChanged={() => { setSel(null); load.reload(); }}
         onReload={load.reload}
       />
+      <ImportStudentsModal
+        visible={importing}
+        existing={new Set(all.map((a) => a.studentNo))}
+        onClose={() => setImporting(false)}
+        onDone={(res) => { setImporting(false); setFlash(`Imported ${res.added} student${res.added === 1 ? '' : 's'}. They can register now. Add their photos using the "No photo" filter.`); load.reload(); }}
+      />
       <AddStudentModal
         visible={adding}
         onClose={() => setAdding(false)}
@@ -141,6 +155,8 @@ export default function AdminAccounts() {
 const styles = StyleSheet.create({
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
   addBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: C.g9, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14 },
+  importBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: C.sf, borderWidth: 1, borderColor: C.ln, borderRadius: 12, paddingVertical: 11, paddingHorizontal: 14 },
+  importTx: { color: C.g7, fontWeight: '800', fontSize: 13 },
   addTx: { color: '#fff', fontWeight: '800', fontSize: 13 },
   flash: { color: C.g7, fontSize: 12, fontWeight: '700', marginTop: 10 },
   search: { backgroundColor: C.sf, borderWidth: 1, borderColor: C.ln, borderRadius: 12, paddingVertical: 11, paddingHorizontal: 13, fontSize: 14, color: C.ink, marginTop: 12 },

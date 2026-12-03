@@ -1,5 +1,5 @@
 import {
-  Timestamp, collection, deleteField, doc, getDoc, getDocs, query, serverTimestamp, updateDoc, where, writeBatch,
+  Timestamp, collection, deleteField, doc, documentId, getDoc, getDocs, query, serverTimestamp, updateDoc, where, writeBatch,
 } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { CLEARED, suspensionEnded, suspensionInfo } from '../utils/suspension';
@@ -168,4 +168,38 @@ export async function removeStudentPhoto(studentNo) {
   } catch (e) {
     throw noPermission(e, 'Not allowed. Check that the latest Firestore rules are published.');
   }
+}
+
+// ---------------- Import many students at once (admin only) ----------------
+// rows: [{ studentNo, data }]  (see readStudents in utils/csvImport.js). The students are added WITHOUT a photo:
+// the Registrar adds each photo afterwards (Accounts > "No photo"). An ID cannot be printed until the photo exists.
+// Numbers that are already on the list are skipped, never overwritten. Written in batches of 100 students.
+// Returns { added, skipped, failed: [{ studentNo, error }] }.
+export async function importStudents(rows, onProgress) {
+  const numbers = rows.map((r) => r.studentNo);
+  const existing = new Set();
+  for (let i = 0; i < numbers.length; i += 30) {
+    const snap = await getDocs(query(collection(db, 'registrar_students'), where(documentId(), 'in', numbers.slice(i, i + 30))));
+    snap.forEach((d) => existing.add(d.id));
+  }
+  const todo = rows.filter((r) => !existing.has(r.studentNo));
+  let added = 0;
+  const failed = [];
+  for (let i = 0; i < todo.length; i += 100) {
+    const part = todo.slice(i, i + 100);
+    const batch = writeBatch(db);
+    part.forEach((r) => {
+      batch.set(doc(db, 'registrar_students', r.studentNo), r.data);
+      writeLog(batch, 'create_registrar_student', r.studentNo, nameDetail(r.data.name));
+    });
+    try {
+      await batch.commit();
+      added += part.length;
+    } catch (e) {
+      const why = e && e.code === 'permission-denied' ? 'Not allowed. Check that the latest Firestore rules are published.' : (e && e.message) || 'Could not save.';
+      part.forEach((r) => failed.push({ studentNo: r.studentNo, error: why }));
+    }
+    if (onProgress) onProgress(Math.min(i + 100, todo.length), todo.length);
+  }
+  return { added, skipped: rows.length - todo.length, failed };
 }

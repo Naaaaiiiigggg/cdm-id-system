@@ -29,7 +29,7 @@ def _real_date(v: Optional[str]) -> Optional[str]:
 
 
 class StudentCreate(BaseModel):
-    studentNo: str = Field(..., pattern=STUDENT_NO, examples=["24-66298"])
+    studentNo: str = Field(..., pattern=STUDENT_NO, examples=["00-00000"])
     name: str = Field(..., min_length=2, examples=["Jose Reyes"])
     program: Program = Field(..., examples=["BSCPE"])
     yearLevel: YearLevel = Field(..., examples=["3rd Year"])
