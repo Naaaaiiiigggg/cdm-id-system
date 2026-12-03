@@ -51,7 +51,7 @@ service cloud.firestore {
         && d.guardianContact is string && d.guardianContact.matches('^09[0-9]{9}$');
     }
 
-    // "I am student 24-66298, born 2006-02-04": allowed only if it matches the Registrar record
+    // "I am student 00-00000, born 2000-01-31": allowed only if it matches the Registrar record
     // and nobody has registered that number yet.
     match /verifications/{uid} {
       allow create, update: if signedIn()

@@ -38,7 +38,7 @@ export default function Register({ onDone, onBack }) {
   }, [cool]);
 
   const verify = async () => {
-    if (!STUDENT_NO_RE.test(num)) return setErr('Student number must look like 24-66298.');
+    if (!STUDENT_NO_RE.test(num)) return setErr('Student number must look like 00-00000.');
     if (!bd) return setErr('Select your birthdate.');
     setBusy(true);
     setErr('');
@@ -122,7 +122,7 @@ export default function Register({ onDone, onBack }) {
       <AuthShell>
         <Back onPress={onBack} title="Create account" />
         <Text style={common.mu}>Enter your student number and birthdate. We check them against the Registrar list.</Text>
-        <Field label="Student number" placeholder="e.g. 24-66298" value={num} onChangeText={(t) => setNum(formatStudentNo(t))} />
+        <Field label="Student number" placeholder="e.g. 00-00000" value={num} onChangeText={(t) => setNum(formatStudentNo(t))} />
         <DateField label="Birthdate" placeholder="Select your birthdate" value={bd} onChange={setBd} />
         <Text style={common.err}>{err}</Text>
         <Btn title={busy ? 'Checking…' : 'Verify with Registrar'} onPress={busy ? () => {} : verify} />

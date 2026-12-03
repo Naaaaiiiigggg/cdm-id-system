@@ -4,6 +4,7 @@ import Logo from './Logo';
 import SignatureView from './SignatureView';
 import { CARD_H, CARD_W } from './cardSize';
 import { PROGRAMS } from '../data/programs';
+import { displayName } from '../utils/format';
 import { C } from '../theme';
 
 // Front of the ID (standard PVC card proportions). photo is a data URI from the Registrar;
@@ -28,7 +29,7 @@ export default function IdCard({ name, studentNo, program, photo, signature, sty
         )}
 
         <View style={{ alignItems: 'center', paddingHorizontal: 14 }}>
-          <Text style={styles.name} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>{name.toUpperCase()}</Text>
+          <Text style={styles.name} numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.7}>{displayName(name).toUpperCase()}</Text>
           <Text style={styles.no}>STUDENT NUMBER: {studentNo}</Text>
           <Text style={styles.course} numberOfLines={3}>{course}</Text>
         </View>

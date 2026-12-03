@@ -10,7 +10,7 @@ export async function getRegistrarRecord(studentNo) {
   return snap.exists() ? snap.data() : null;
 }
 
-// { '24-66298': { name, program, yearLevel }, ... } (admin only)
+// { '00-00000': { name, program, yearLevel }, ... } (admin only)
 export async function getStudentMap() {
   const snap = await getDocs(collection(db, 'registrar_students'));
   const map = {};

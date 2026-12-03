@@ -61,7 +61,7 @@ export function inRange(date, range, now = new Date()) {
 }
 
 // log: { action, target, detail?, ... }
-// ctx: { students: { '24-66298': account }, requests: { 'CDM-...': request } }  (what still exists today)
+// ctx: { students: { '00-00000': account }, requests: { 'CDM-...': request } }  (what still exists today)
 // Returns { category, icon, tone, title, lines, change, open }
 //   tone   'blue' | 'red' | 'green' | 'amber' | 'grey' (the screen picks the colors)
 //   change { from, to } for a status change (drawn as two status pills), or null

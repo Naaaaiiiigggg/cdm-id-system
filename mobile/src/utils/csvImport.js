@@ -26,7 +26,7 @@ const ALIASES = {
 export const TEMPLATE_CSV = [
   COLUMNS.join(','),
   '24-00001,"Dela Cruz, Juan A.",BSIT,1st Year,2006-03-15,09171234567,"12 Rizal St, Montalban, Rizal",Maria Dela Cruz,09181234567',
-  '24-00002,Santos Maria B.,BSCPE,2nd Year,2005-11-02,09191234567,"45 Mabini Ave, Rodriguez, Rizal",Pedro Santos,09201234567',
+  '24-00002,"Santos, Maria B.",BSCPE,2nd Year,2005-11-02,09191234567,"45 Mabini Ave, Rodriguez, Rizal",Pedro Santos,09201234567',
 ].join('\r\n');
 
 // ---------------- CSV text -> rows of cells ----------------

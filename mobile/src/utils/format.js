@@ -1,9 +1,9 @@
-// Student number format: 00-00000 (example: 24-66298)
+// Student number format: 00-00000
 export const STUDENT_NO_RE = /^\d{2}-\d{5}$/;
 export const BIRTHDATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-// "2466298" -> "24-66298"
+// "0000000" -> "00-00000"
 export function formatStudentNo(text) {
   const d = text.replace(/\D/g, '').slice(0, 7);
   return d.length > 2 ? `${d.slice(0, 2)}-${d.slice(2)}` : d;
@@ -38,7 +38,7 @@ export const isStrongPassword = (p) => PASSWORD_RULES.every((r) => r.test(p));
 
 const FULL_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-// "2006-02-04" -> "February 4, 2006"
+// "2000-01-31" -> "January 31, 2000"
 export function longDate(text) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text || '');
   return m ? `${FULL_MONTHS[Number(m[2]) - 1]} ${Number(m[3])}, ${m[1]}` : text || '—';
@@ -84,4 +84,18 @@ export function timeRange(from, to) {
   if (from) return `From ${time12(from)}`;
   if (to) return `Until ${time12(to)}`;
   return '';
+}
+
+// Names are saved as "Last name, First name M.I." (for example "Dela Cruz, Juan A.").
+// The ID card shows them the way people say them: first name, middle initial if any, then last name.
+//   "Dela Cruz, Juan A."  ->  "Juan A. Dela Cruz"
+//   "Santos, Maria"       ->  "Maria Santos"
+// A name without a comma cannot be split safely, so it is shown exactly as it was typed.
+export function displayName(name) {
+  const text = String(name || '').replace(/\s+/g, ' ').trim();
+  const comma = text.indexOf(',');
+  if (comma < 0) return text;
+  const last = text.slice(0, comma).trim();
+  const given = text.slice(comma + 1).trim().replace(/(^|\s)([A-Za-z])$/, '$1$2.'); // "Juan A" -> "Juan A."
+  return [given, last].filter(Boolean).join(' ');
 }

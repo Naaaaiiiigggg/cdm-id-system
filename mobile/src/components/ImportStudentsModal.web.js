@@ -116,6 +116,7 @@ export default function ImportStudentsModal({ visible, existing, onClose, onDone
                   <View style={styles.box}>
                     <Text style={styles.sec0}>Your file needs these columns</Text>
                     <Text style={common.mu}>Student number, Name, Program, Year level, Birthdate, Contact number, Address, Guardian's name, Guardian's contact number. The first row holds the column names. Up to {MAX_ROWS} students per file.</Text>
+                    <Text style={[common.mu, { marginTop: 8 }]}>Write each name as Last name, First name M.I., for example "Dela Cruz, Juan A.". The ID card then shows it as Juan A. Dela Cruz.</Text>
                     <Text style={[common.mu, { marginTop: 8 }]}>Birthdates are best written as YYYY-MM-DD. In Excel, save with File, Save As, "CSV UTF-8 (Comma delimited)".</Text>
                     <TouchableOpacity onPress={() => download('students-template.csv', TEMPLATE_CSV)}>
                       <Text style={styles.link}>Download a template file</Text>

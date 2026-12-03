@@ -8,7 +8,7 @@ export const EMPTY_STUDENT = {
   studentNo: '', name: '', program: '', yearLevel: '', birthdate: '', contact: '', address: '', guardian: '', guardianContact: '',
 };
 
-// "2466298" -> "24-66298" (digits only, at most 7)
+// "0000000" -> "00-00000" (digits only, at most 7)
 export const formatStudentNo = (t) => {
   const d = String(t).replace(/\D/g, '').slice(0, 7);
   return d.length > 2 ? `${d.slice(0, 2)}-${d.slice(2)}` : d;
@@ -29,7 +29,7 @@ function realPastDate(v) {
 
 // Returns the first problem as a sentence, or '' when everything is fine.
 export function validateStudent(f, isNew) {
-  if (isNew && !/^\d{2}-\d{5}$/.test(f.studentNo)) return 'Student number must look like 24-66298.';
+  if (isNew && !/^\d{2}-\d{5}$/.test(f.studentNo)) return 'Student number must look like 00-00000.';
   const name = f.name.trim();
   if (name.length < 2 || name.length > 100) return 'Write the full name (at least 2 letters).';
   if (!PROGRAM_CODES.includes(f.program)) return 'Choose a program.';

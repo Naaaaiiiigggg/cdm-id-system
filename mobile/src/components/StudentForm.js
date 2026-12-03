@@ -58,7 +58,7 @@ export default function StudentForm({
       ) : null}
       <Field
         label="Full name"
-        placeholder="First name, Last name"
+        placeholder="Last name, First name M.I."
         value={f.name}
         onChangeText={set("name")}
         autoCapitalize="words"
