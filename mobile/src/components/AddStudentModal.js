@@ -5,7 +5,8 @@ import StudentForm from './StudentForm';
 import PhotoUploader from './PhotoUploader';
 import { addStudent } from '../services/students';
 import { friendly } from '../services/errors';
-import { useWide } from '../utils/wide';
+import { useWide, usePopupZoom } from '../utils/wide';
+import PopupZoom from './PopupZoom';
 import { C, common } from '../theme';
 
 // Pop-up form: add a student to the Registrar list. The student can then register with their number and birthdate.
@@ -13,6 +14,7 @@ import { C, common } from '../theme';
 export default function AddStudentModal({ visible, onClose, onSaved }) {
   const wide = useWide();
   const { height: winH } = useWindowDimensions();
+  const z = usePopupZoom(); // the pop-up is zoomed on an iPad Pro, so its height is measured in the zoomed space
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [photo, setPhoto] = useState('');      // the cropped photo (a JPEG data URI), or '' for none
@@ -62,10 +64,11 @@ export default function AddStudentModal({ visible, onClose, onSaved }) {
 
   return (
     <Modal visible transparent animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
+      <PopupZoom>
       <View style={[styles.backdrop, wide && { justifyContent: 'center' }]}>
         <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={close} />
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.kav, wide && { maxWidth: 560 }]}>
-          <View style={[styles.sheet, { maxHeight: winH * 0.94 }, wide && { borderRadius: 22 }]}>
+          <View style={[styles.sheet, { maxHeight: (winH * 0.94) / z }, wide && { borderRadius: 22 }]}>
             <View style={common.rowBetween}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.title}>Add student</Text>
@@ -87,6 +90,7 @@ export default function AddStudentModal({ visible, onClose, onSaved }) {
           </View>
         </KeyboardAvoidingView>
       </View>
+      </PopupZoom>
     </Modal>
   );
 }

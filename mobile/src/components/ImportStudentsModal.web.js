@@ -5,7 +5,8 @@ import Btn from './Btn';
 import { importStudents } from '../services/students';
 import { MAX_ROWS, TEMPLATE_CSV, readStudents, toCsv } from '../utils/csvImport';
 import { WEB_FONT } from '../utils/webInput';
-import { useWide } from '../utils/wide';
+import { useWide, usePopupZoom } from '../utils/wide';
+import PopupZoom from './PopupZoom';
 import { C, common } from '../theme';
 
 // Browser only. Add many students to the Registrar list from a CSV file:
@@ -34,6 +35,7 @@ const LOOK = {
 export default function ImportStudentsModal({ visible, existing, onClose, onDone }) {
   const wide = useWide();
   const { height: winH } = useWindowDimensions();
+  const z = usePopupZoom(); // the pop-up is zoomed on an iPad Pro, so its heights are measured in the zoomed space
   const [step, setStep] = useState('pick'); // pick | review | importing | done
   const [fileName, setFileName] = useState('');
   const [rows, setRows] = useState([]);
@@ -96,10 +98,11 @@ export default function ImportStudentsModal({ visible, existing, onClose, onDone
 
   return (
     <Modal visible transparent animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={close}>
+      <PopupZoom>
       <View style={[styles.backdrop, wide && { justifyContent: 'center' }]}>
         <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={close} />
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.kav, wide && { maxWidth: 640 }]}>
-          <View style={[styles.sheet, { maxHeight: winH * 0.94 }, wide && { borderRadius: 22 }]}>
+          <View style={[styles.sheet, { maxHeight: (winH * 0.94) / z }, wide && { borderRadius: 22 }]}>
             <View style={common.rowBetween}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.title}>Import students from CSV</Text>
@@ -144,7 +147,7 @@ export default function ImportStudentsModal({ visible, existing, onClose, onDone
                   </View>
 
                   <View style={styles.list}>
-                    <ScrollView style={{ maxHeight: Math.max(160, winH * 0.34) }} nestedScrollEnabled>
+                    <ScrollView style={{ maxHeight: Math.max(160, (winH * 0.34) / z) }} nestedScrollEnabled>
                       {rows.slice(0, SHOWN).map((r, i) => (
                         <View key={r.line} style={[styles.row, i === 0 && { borderTopWidth: 0 }]}>
                           <Text style={styles.line}>{r.line}</Text>
@@ -198,6 +201,7 @@ export default function ImportStudentsModal({ visible, existing, onClose, onDone
           </View>
         </KeyboardAvoidingView>
       </View>
+      </PopupZoom>
     </Modal>
   );
 }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, KeyboardAvoidingView, Modal, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
+import PopupZoom from './PopupZoom';
 import { C } from '../theme';
 
 // A dropdown with a search box. Tap the field, type to filter, tap a choice.
@@ -29,6 +30,7 @@ export default function SelectField({ label, placeholder, options, value, onSele
       </TouchableOpacity>
 
       <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
+        <PopupZoom>
         <KeyboardAvoidingView style={styles.back} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <View style={styles.sheet}>
             <View style={styles.head}>
@@ -53,6 +55,7 @@ export default function SelectField({ label, placeholder, options, value, onSele
             />
           </View>
         </KeyboardAvoidingView>
+        </PopupZoom>
       </Modal>
     </View>
   );

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import PopupZoom from './PopupZoom';
 import { registerDialogHost } from '../utils/dialog';
 import { C } from '../theme';
 
@@ -17,6 +18,7 @@ export default function DialogHost() {
 
   return (
     <Modal transparent visible animationType="fade" onRequestClose={() => close(false)}>
+      <PopupZoom>
       <View style={styles.backdrop}>
         <Pressable style={StyleSheet.absoluteFill} onPress={() => close(false)} />
         <View style={styles.card} accessibilityRole="alert">
@@ -34,6 +36,7 @@ export default function DialogHost() {
           </View>
         </View>
       </View>
+      </PopupZoom>
     </Modal>
   );
 }

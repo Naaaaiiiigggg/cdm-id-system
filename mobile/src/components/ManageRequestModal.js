@@ -14,7 +14,8 @@ import { friendly } from '../services/errors';
 import { formatDate, todayStr } from '../utils/format';
 import { programName } from '../data/programs';
 import { REJECT_REASONS, TEMPLATES } from '../data/templates';
-import { useWide } from '../utils/wide';
+import { useWide, usePopupZoom } from '../utils/wide';
+import PopupZoom from './PopupZoom';
 import { confirmDialog } from '../utils/dialog';
 import { PRINT_STAGES, canReject, confirmCopy, forwardStage, isFinal } from '../data/stageRules';
 import { C, STATUSES, common } from '../theme';
@@ -41,6 +42,7 @@ const Chips = ({ items, onPick }) => (
 export default function ManageRequestModal({ request, student = {}, onClose, onSaved }) {
   const wide = useWide();
   const { height: winH } = useWindowDimensions();
+  const z = usePopupZoom(); // the pop-up is zoomed on an iPad Pro, so its height is measured in the zoomed space
   const [mode, setMode] = useState('move'); // move | reject
   const [status, setStatus] = useState('');
   const [note, setNote] = useState('');
@@ -159,10 +161,11 @@ export default function ManageRequestModal({ request, student = {}, onClose, onS
 
   return (
     <Modal visible transparent animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+      <PopupZoom>
       <View style={[styles.backdrop, wide && { justifyContent: 'center' }]}>
         <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onClose} />
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.kav, wide && { maxWidth: sideBySide ? 940 : 640 }]}>
-          <View style={[styles.sheet, { maxHeight: winH * 0.92 }, wide && { borderRadius: 22 }]}>
+          <View style={[styles.sheet, { maxHeight: (winH * 0.92) / z }, wide && { borderRadius: 22 }]}>
             <View style={common.rowBetween}>
               <View>
                 <Text style={styles.title}>Manage request</Text>
@@ -280,6 +283,7 @@ export default function ManageRequestModal({ request, student = {}, onClose, onS
           </View>
         </KeyboardAvoidingView>
       </View>
+      </PopupZoom>
     </Modal>
   );
 }

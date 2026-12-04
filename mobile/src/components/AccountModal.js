@@ -13,7 +13,8 @@ import { deleteStudent, reactivateAccount, suspendAccount, updateStudent } from 
 import { friendly } from '../services/errors';
 import { programName } from '../data/programs';
 import { EMAIL_RE } from '../utils/format';
-import { useWide } from '../utils/wide';
+import { useWide, usePopupZoom } from '../utils/wide';
+import PopupZoom from './PopupZoom';
 import {
   DEFAULT_PERM_MSG, DEFAULT_TEMP_MSG, DURATIONS, MAX_MESSAGE, MAX_REASON, SUSPEND_REASONS, fmtLong, studentNotice,
 } from '../utils/suspension';
@@ -37,6 +38,7 @@ function Row({ k, children }) {
 export default function AccountModal({ account, onClose, onChanged, onReload }) {
   const wide = useWide();
   const { height: winH } = useWindowDimensions();
+  const z = usePopupZoom(); // the pop-up is zoomed on an iPad Pro, so its height is measured in the zoomed space
   const [mode, setMode] = useState('view'); // view | suspend | reactivate | reset | edit | delete | photo
   const [reason, setReason] = useState('');
   const [dur, setDur] = useState('7d');
@@ -157,10 +159,11 @@ export default function AccountModal({ account, onClose, onChanged, onReload }) 
 
   return (
     <Modal visible transparent animationType="slide" statusBarTranslucent navigationBarTranslucent onRequestClose={onClose}>
+      <PopupZoom>
       <View style={[styles.backdrop, wide && { justifyContent: 'center' }]}>
         <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onClose} />
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[styles.kav, wide && { maxWidth: 560 }]}>
-          <View style={[styles.sheet, { maxHeight: winH * 0.92 }, wide && { borderRadius: 22 }]}>
+          <View style={[styles.sheet, { maxHeight: (winH * 0.92) / z }, wide && { borderRadius: 22 }]}>
             <View style={common.rowBetween}>
               <View style={{ flex: 1 }}>
                 <Text style={styles.title}>{account.name}</Text>
@@ -332,6 +335,7 @@ export default function AccountModal({ account, onClose, onChanged, onReload }) 
           </View>
         </KeyboardAvoidingView>
       </View>
+      </PopupZoom>
     </Modal>
   );
 }

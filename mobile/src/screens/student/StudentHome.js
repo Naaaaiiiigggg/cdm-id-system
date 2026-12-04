@@ -11,7 +11,8 @@ import IdCardBack from '../../components/IdCardBack';
 import { ReplacementPickupInfo } from '../../components/ReplacementNotice';
 import { CARD_H, CARD_W } from '../../components/cardSize';
 import useLoad from '../../utils/useLoad';
-import { useShort, useWide } from '../../utils/wide';
+import { useShort, useWide, usePopupZoom } from '../../utils/wide';
+import PopupZoom from '../../components/PopupZoom';
 import { getMediaAndRequests } from '../../services/requests';
 import { formatDate, shortDate, timeRange, weekdayDate } from '../../utils/format';
 import { C, PILL, STATUSES, common } from '../../theme';
@@ -44,6 +45,7 @@ export default function StudentHome({ me, go }) {
   // On a short window (a laptop) the page would need scrolling, so the hero gets smaller and the
   // ID preview is shrunk a little to fit. A tall window (a desktop monitor) is not changed.
   const { height: winH } = useWindowDimensions();
+  const z = usePopupZoom(); // the ID preview is zoomed on an iPad Pro, so its height is measured in the zoomed space
   const compact = (wide && winH < 800) || short;
   const BOX_H = CARD_H + 12; // the card plus its 12px top margin
   const idScale = short ? 0.6 : wide ? Math.max(0.65, Math.min(1, (winH - 330) / BOX_H)) : 1;
@@ -228,11 +230,12 @@ export default function StudentHome({ me, go }) {
 
       {/* ---------- ID preview pop-up ---------- */}
       <Modal visible={preview} transparent animationType="fade" onRequestClose={() => setPreview(false)}>
+        <PopupZoom>
         <View style={styles.backdrop}>
           <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={() => setPreview(false)} />
           {short ? (
             // A phone on its side: the ID on the left (as tall as the screen allows), the controls on the right.
-            <View style={[styles.sheet, { maxWidth: 620, flexDirection: 'row', alignItems: 'center', gap: 16, padding: 12, maxHeight: winH - 16 }]}>
+            <View style={[styles.sheet, { maxWidth: 620, flexDirection: 'row', alignItems: 'center', gap: 16, padding: 12, maxHeight: (winH - 16) / z }]}>
               {idBox(bigScale)}
               <View style={{ flex: 1 }}>
                 <View style={common.rowBetween}>
@@ -277,6 +280,7 @@ export default function StudentHome({ me, go }) {
           </View>
           )}
         </View>
+        </PopupZoom>
       </Modal>
     </Page>
   );
