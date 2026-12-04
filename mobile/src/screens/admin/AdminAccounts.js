@@ -7,6 +7,7 @@ import Pill from '../../components/Pill';
 import AccountModal from '../../components/AccountModal';
 import AddStudentModal from '../../components/AddStudentModal';
 import ImportStudentsModal from '../../components/ImportStudentsModal';
+import BulkPhotoModal from '../../components/BulkPhotoModal';
 import Pager from '../../components/Pager';
 import useLoad from '../../utils/useLoad';
 import usePaged from '../../utils/usePaged';
@@ -34,6 +35,7 @@ export default function AdminAccounts() {
   const [sel, setSel] = useState(null);
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
+  const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [flash, setFlash] = useState('');
 
   const all = load.data || [];
@@ -52,17 +54,23 @@ export default function AdminAccounts() {
     <Page title="Accounts" load={load} scrollKey={paged.page}>
       <View style={styles.topRow}>
         <TextInput
-          style={[styles.search, { flex: 1, marginTop: 0 }, wide && { maxWidth: 520 }]} placeholder="Search name, student no. or email"
+          style={[styles.search, { flexGrow: 1, flexBasis: wide ? 0 : '100%', marginTop: 0 }, wide && { maxWidth: 520 }]} placeholder="Search name, student no. or email"
           placeholderTextColor="#9AA89F" value={q} onChangeText={setQ}
         />
-        <TouchableOpacity style={styles.addBtn} onPress={() => { setFlash(''); setAdding(true); }}>
+        <TouchableOpacity style={[styles.addBtn, !wide && styles.grow]} onPress={() => { setFlash(''); setAdding(true); }}>
           <Feather name="user-plus" size={16} color="#fff" />
           <Text style={styles.addTx}>{wide ? 'Add student' : 'Add'}</Text>
         </TouchableOpacity>
         {Platform.OS === 'web' ? (
-          <TouchableOpacity style={styles.importBtn} onPress={() => { setFlash(''); setImporting(true); }}>
+          <TouchableOpacity style={[styles.importBtn, !wide && styles.grow]} onPress={() => { setFlash(''); setImporting(true); }}>
             <Feather name="upload" size={16} color={C.g7} />
             <Text style={styles.importTx}>{wide ? 'Import CSV' : 'Import'}</Text>
+          </TouchableOpacity>
+        ) : null}
+        {Platform.OS === 'web' ? (
+          <TouchableOpacity style={[styles.importBtn, !wide && styles.grow]} onPress={() => { setFlash(''); setUploadingPhotos(true); }}>
+            <Feather name="image" size={16} color={C.g7} />
+            <Text style={styles.importTx}>{wide ? 'Upload photos' : 'Photos'}</Text>
           </TouchableOpacity>
         ) : null}
       </View>
@@ -141,7 +149,17 @@ export default function AdminAccounts() {
         visible={importing}
         existing={new Set(all.map((a) => a.studentNo))}
         onClose={() => setImporting(false)}
-        onDone={(res) => { setImporting(false); setFlash(`Imported ${res.added} student${res.added === 1 ? '' : 's'}. They can register now. Add their photos using the "No photo" filter.`); load.reload(); }}
+        onDone={(res) => { setImporting(false); setFlash(`Imported ${res.added} student${res.added === 1 ? '' : 's'}. They can register now. Add their photos with Upload photos, or the "No photo" filter.`); load.reload(); }}
+      />
+      <BulkPhotoModal
+        visible={uploadingPhotos}
+        onClose={() => setUploadingPhotos(false)}
+        onDone={(res) => {
+          setUploadingPhotos(false);
+          const failed = res.failed.length ? ` ${res.failed.length} could not be saved.` : '';
+          setFlash(`Saved ${res.saved} photo${res.saved === 1 ? '' : 's'}.${failed} Students still without a photo are under the "No photo" filter.`);
+          load.reload();
+        }}
       />
       <AddStudentModal
         visible={adding}
@@ -153,7 +171,8 @@ export default function AdminAccounts() {
 }
 
 const styles = StyleSheet.create({
-  topRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12 },
+  topRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 12 },
+  grow: { flexGrow: 1, justifyContent: 'center' }, // on a phone, the buttons share the second row
   addBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: C.g9, borderRadius: 12, paddingVertical: 12, paddingHorizontal: 14 },
   importBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: C.sf, borderWidth: 1, borderColor: C.ln, borderRadius: 12, paddingVertical: 11, paddingHorizontal: 14 },
   importTx: { color: C.g7, fontWeight: '800', fontSize: 13 },

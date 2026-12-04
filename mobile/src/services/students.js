@@ -203,3 +203,47 @@ export async function importStudents(rows, onProgress) {
   }
   return { added, skipped: rows.length - todo.length, failed };
 }
+
+// ---------------- Upload many photos at once (admin only) ----------------
+// Looks up the Registrar records for these student numbers. Only the ones that exist are returned: { [studentNo]: { name, photo } }.
+export async function findRegistrarStudents(studentNos) {
+  const found = {};
+  for (let i = 0; i < studentNos.length; i += 30) {
+    const snap = await getDocs(query(collection(db, 'registrar_students'), where(documentId(), 'in', studentNos.slice(i, i + 30))));
+    snap.forEach((d) => { found[d.id] = { name: d.data().name || '', photo: d.data().photo || '' }; });
+  }
+  return found;
+}
+
+// items: [{ studentNo, photo }] (a JPEG data URI each). Written in batches, kept under the request size limit.
+// Returns { saved, failed: [{ studentNo, error }] }.
+export async function savePhotos(items, onProgress) {
+  let saved = 0;
+  const failed = [];
+  let i = 0;
+  while (i < items.length) {
+    // at most 100 students per batch, and about 5 MB of photos per batch
+    const part = [];
+    let chars = 0;
+    while (i < items.length && part.length < 100 && chars + items[i].photo.length <= 5000000) {
+      part.push(items[i]);
+      chars += items[i].photo.length;
+      i += 1;
+    }
+    if (part.length === 0) part.push(items[i++]); // one photo on its own (already checked to be under the limit)
+    const batch = writeBatch(db);
+    part.forEach((it) => {
+      batch.update(doc(db, 'registrar_students', it.studentNo), { photo: it.photo, photoUpdatedAt: serverTimestamp() });
+      writeLog(batch, 'upload_photo', it.studentNo);
+    });
+    try {
+      await batch.commit();
+      saved += part.length;
+    } catch (e) {
+      const why = e && e.code === 'permission-denied' ? 'Not allowed. Check that the latest Firestore rules are published.' : (e && e.message) || 'Could not save.';
+      part.forEach((it) => failed.push({ studentNo: it.studentNo, error: why }));
+    }
+    if (onProgress) onProgress(Math.min(i, items.length), items.length);
+  }
+  return { saved, failed };
+}
