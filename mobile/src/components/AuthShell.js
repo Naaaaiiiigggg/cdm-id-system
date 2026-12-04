@@ -1,4 +1,4 @@
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Feather from '@expo/vector-icons/Feather';
 import Logo from './Logo';
 import { useShort, useWideWindow } from '../utils/wide';
@@ -17,6 +17,8 @@ const POINTS = [
 export default function AuthShell({ children, brand = false }) {
   const wide = useWideWindow();
   const short = useShort(); // a phone on its side: a smaller brand panel and a tighter form
+  const { width: winW } = useWindowDimensions();
+  const tablet = winW >= 600; // a tablet held upright: keep the phone layout in a centered column, not stretched
 
   if (!wide) {
     if (brand) {
@@ -29,11 +31,15 @@ export default function AuthShell({ children, brand = false }) {
             <Text style={styles.bandInst}>COLEGIO DE MONTALBAN</Text>
             <Text style={styles.bandTitle}>Student Identification System</Text>
           </View>
-          <View style={styles.sheet}>{children}</View>
+          <View style={[styles.sheet, tablet && styles.column]}>{children}</View>
         </ScrollView>
       );
     }
-    return <ScrollView contentContainerStyle={common.pad} keyboardShouldPersistTaps="handled">{children}</ScrollView>;
+    return (
+      <ScrollView contentContainerStyle={common.pad} keyboardShouldPersistTaps="handled">
+        <View style={tablet ? styles.column : null}>{children}</View>
+      </ScrollView>
+    );
   }
 
   return (
@@ -85,4 +91,5 @@ const styles = StyleSheet.create({
   bandInst: { color: C.gold, letterSpacing: 2, fontSize: 11, fontWeight: '700', marginTop: 14 },
   bandTitle: { color: '#fff', fontSize: 20, fontWeight: '800', marginTop: 6, textAlign: 'center' },
   sheet: { backgroundColor: C.sf, marginTop: -28, marginHorizontal: 16, borderRadius: 24, borderWidth: 1, borderColor: C.ln, padding: 24 },
+  column: { width: '100%', maxWidth: 580, alignSelf: 'center' },
 });

@@ -43,11 +43,19 @@ export const WideContext = createContext(false);
 export const useWide = () => useContext(WideContext);
 
 // true in a wide browser window, whoever is looking (used by the sign-in screens).
+// It must be wide AND landscape, so a tablet held upright (an iPad Pro is about 1030px wide) uses the phone layout.
 // A phone on its side counts as wide too, because it is much wider than it is tall.
 export function useWideWindow() {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const short = useShort();
-  return Platform.OS === 'web' && (width >= WIDE_MIN || short);
+  return Platform.OS === 'web' && ((width >= WIDE_MIN && width > height) || short);
+}
+
+// A large tablet held upright (an iPad Pro): at least WIDE_MIN wide, and taller than it is wide.
+// Phones and the iPad Mini are narrower than this, and desktop windows are landscape, so they never match.
+export function useLargePortrait() {
+  const { width, height } = useWindowDimensions();
+  return Platform.OS === 'web' && width >= WIDE_MIN && height > width;
 }
 
 // Used once, in App.js.
