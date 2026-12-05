@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Platform, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, Platform, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Card from './Card';
 import Btn from './Btn';
 import { useShort, useWide } from '../utils/wide';
@@ -26,6 +26,8 @@ function touchY(e) {
 export default function Page({ title, load, children, narrow, scrollKey }) {
   const wide = useWide();
   const short = useShort(); // a phone on its side: tighter spacing
+  const { height: winH } = useWindowDimensions();
+  const tight = wide && !short && winH < 800; // a laptop window (e.g. a 1080p screen at 125-150% scaling): a little less padding so a screen can fit without scrolling
   const first = load.loading && load.data === null;
   const scroller = useRef(null);
   const pullY = useRef(new Animated.Value(0)).current; // how far the page is pulled down (web only)
@@ -79,7 +81,7 @@ export default function Page({ title, load, children, narrow, scrollKey }) {
       <Animated.View style={[styles.page, { transform: [{ translateY: pullY }] }]}>
         <ScrollView
           ref={scroller}
-          contentContainerStyle={[common.pad, wide && { padding: 28, paddingBottom: 40 }, short && { padding: 14, paddingBottom: 20 }]}
+          contentContainerStyle={[common.pad, wide && { padding: 28, paddingBottom: 40 }, tight && { padding: 20, paddingBottom: 20 }, short && { padding: 14, paddingBottom: 20 }]}
           refreshControl={WEB ? undefined : <RefreshControl refreshing={refreshing} onRefresh={load.reload} />}
           style={WEB ? { overscrollBehaviorY: 'contain' } : null}
           scrollEventThrottle={WEB ? 16 : undefined}

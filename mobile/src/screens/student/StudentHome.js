@@ -48,7 +48,9 @@ export default function StudentHome({ me, go }) {
   const z = usePopupZoom(); // the ID preview is zoomed on an iPad Pro, so its height is measured in the zoomed space
   const compact = (wide && winH < 800) || short;
   const BOX_H = CARD_H + 12; // the card plus its 12px top margin
-  const idScale = short ? 0.6 : wide ? Math.max(0.65, Math.min(1, (winH - 330) / BOX_H)) : 1;
+  // 345 = everything on the right column except the ID itself (page padding, hero, headings, the card's own padding, segmented
+  // control and caption), plus a little spare room so a two-line name does not tip the page into scrolling.
+  const idScale = short ? 0.6 : wide ? Math.max(0.55, Math.min(1, (winH - 345) / BOX_H)) : 1;
   const bigScale = Math.min(1, (winH - 40) / BOX_H); // the enlarged ID on a phone on its side: as tall as the screen allows
   const [showSteps, setShowSteps] = useState(false);
   const [side, setSide] = useState('front');
