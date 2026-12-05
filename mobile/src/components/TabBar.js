@@ -3,7 +3,7 @@ import Feather from '@expo/vector-icons/Feather';
 import { C } from '../theme';
 
 // Each tab: [key, Feather icon name, label]
-export const STUDENT_TABS = [['home', 'home', 'Home'], ['req', 'file-text', 'Request'], ['notif', 'bell', 'Alerts'], ['prof', 'user', 'Profile']];
+export const STUDENT_TABS = [['home', 'home', 'Home'], ['req', 'file-text', 'Request'], ['notif', 'bell', 'Alerts'], ['prof', 'settings', 'Settings']];
 export const ADMIN_TABS = [['dash', 'grid', 'Dashboard'], ['list', 'list', 'Requests'], ['accts', 'users', 'Accounts'], ['log', 'clock', 'History'], ['aprof', 'user', 'Profile']];
 
 // Bottom bar on phones and narrow windows. With side={true} (wide browser window) it is a side menu.

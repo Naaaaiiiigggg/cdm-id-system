@@ -1,6 +1,7 @@
 import {
   EmailAuthProvider, GoogleAuthProvider, applyActionCode, confirmPasswordReset, deleteUser, linkWithCredential,
-  linkWithPopup, signInAnonymously, signInWithEmailAndPassword, signInWithPopup, signOut, unlink, verifyPasswordResetCode,
+  linkWithPopup, reauthenticateWithCredential, signInAnonymously, signInWithEmailAndPassword, signInWithPopup, signOut,
+  unlink, updatePassword, verifyPasswordResetCode,
 } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { auth, db } from './firebase';
@@ -132,6 +133,21 @@ export async function linkGoogleAccount() {
 }
 
 export const hasGoogleLinked = () => !!auth.currentUser?.providerData.some((p) => p.providerId === 'google.com');
+
+// True when this account has an email password (a Google-only account does not).
+export const hasPassword = () => !!auth.currentUser?.providerData.some((p) => p.providerId === 'password');
+
+// Changes the password. Firebase needs a recent sign-in, so the current password is checked first.
+export async function changePassword(current, next) {
+  const user = auth.currentUser;
+  if (!user || !user.email) {
+    const err = new Error('Please sign in again first.');
+    err.code = 'auth/no-user';
+    throw err;
+  }
+  await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, current));
+  await updatePassword(user, next);
+}
 
 // Before signing out, stop pushes to this device so the next person using it does not get this student's alerts.
 export const signOutUser = async () => {

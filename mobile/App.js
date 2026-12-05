@@ -38,7 +38,7 @@ import VerifyEmail from "./src/screens/auth/VerifyEmail";
 import StudentHome from "./src/screens/student/StudentHome";
 import StudentRequest from "./src/screens/student/StudentRequest";
 import StudentAlerts from "./src/screens/student/StudentAlerts";
-import StudentProfile from "./src/screens/student/StudentProfile";
+import StudentSettings from "./src/screens/student/StudentSettings";
 
 import AdminDashboard from "./src/screens/admin/AdminDashboard";
 import AdminRequests from "./src/screens/admin/AdminRequests";
@@ -230,7 +230,7 @@ export default function App() {
       home: <StudentHome me={session} go={setTab} />,
       req: <StudentRequest me={session} go={setTab} />,
       notif: <StudentAlerts me={session} />,
-      prof: <StudentProfile me={session} onLogout={logout} />,
+      prof: <StudentSettings me={session} onLogout={logout} />,
     }[tab];
   }
 
