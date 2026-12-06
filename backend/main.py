@@ -19,4 +19,9 @@ app.include_router(students.router)
 app.include_router(media.router)
 app.include_router(requests.router)
 
+from fastapi.responses import RedirectResponse
+
+@app.get("/", include_in_schema=False)
+def root():
+    return RedirectResponse(url="/docs")
 
