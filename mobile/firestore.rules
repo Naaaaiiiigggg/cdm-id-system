@@ -46,22 +46,24 @@ service cloud.firestore {
         && d.yearLevel in ['1st Year', '2nd Year', '3rd Year', '4th Year']
         && d.birthdate is string && d.birthdate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
         && d.contact is string && d.contact.matches('^09[0-9]{9}$')
+        // The personal email is what the student's account is created with. Optional here so that students
+        // added before this change still validate on edit; it is required when a student is added (see create).
+        && (!('email' in d) || (d.email is string && d.email.matches('^[a-z0-9._%+-]+@[a-z0-9.-]+\\.[a-z]{2,}$')))
         && d.address is string && d.address.size() >= 5 && d.address.size() <= 150
         && d.guardian is string && d.guardian.size() >= 2 && d.guardian.size() <= 80
         && d.guardianContact is string && d.guardianContact.matches('^09[0-9]{9}$');
     }
 
-    // "I am student 00-00000, born 2000-01-31": allowed only if it matches the Registrar record
-    // and nobody has registered that number yet.
+    // "I am student 00-00000, born 2000-01-31": written only by api/verify-student.js (Admin SDK), which
+    // checks the Registrar record and the attempt limits. Clients can read and delete their own record.
     match /verifications/{uid} {
-      allow create, update: if signedIn()
-        && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['studentNo', 'birthdate', 'createdAt'])
-        && request.resource.data.createdAt == request.time
-        && exists(/databases/$(database)/documents/registrar_students/$(request.resource.data.studentNo))
-        && get(/databases/$(database)/documents/registrar_students/$(request.resource.data.studentNo)).data.birthdate == request.resource.data.birthdate
-        && !exists(/databases/$(database)/documents/registered_students/$(request.resource.data.studentNo));
+      allow create, update: if false;
       allow read, delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Brute-force counters for api/verify-student.js. Nobody but the Admin SDK can touch them.
+    match /verify_attempts/{key} {
+      allow read, write: if false;
     }
 
     match /users/{uid} {
@@ -74,8 +76,10 @@ service cloud.firestore {
         && request.resource.data.status == 'Active'
         && request.resource.data.createdAt == request.time
         // The email must be verified (our Vercel function sends the link) and must be the account's own email.
+        // It must also be the email the Registrar recorded for this student, so nobody can use a different one.
         && request.auth.token.email_verified == true
         && request.resource.data.email == request.auth.token.email
+        && request.resource.data.email == get(/databases/$(database)/documents/registrar_students/$(request.resource.data.studentNo)).data.email
         && verifiedFor(request.resource.data.studentNo)
         && !exists(/databases/$(database)/documents/registered_students/$(request.resource.data.studentNo));
       // The Registrar can suspend or reactivate an account (and nothing else on it).
@@ -112,15 +116,16 @@ service cloud.firestore {
     }
 
     match /registrar_students/{studentNo} {
+      // A guest (or student) cannot read this list. Registration goes through api/verify-student.js,
+      // which returns only what the student needs to confirm.
       allow read: if isAdmin()
-        || (hasProfile() && myProfile().studentNo == studentNo)
-        || verifiedFor(studentNo);
+        || (hasProfile() && myProfile().studentNo == studentNo);
       // The Registrar can add, edit and remove students on the list.
       // (The signature is drawn by the student and is not editable here.)
       allow create: if isAdmin()
         && studentNo.matches('^[0-9]{2}-[0-9]{5}$')
-        && request.resource.data.keys().hasOnly(['name', 'program', 'yearLevel', 'birthdate', 'contact', 'address', 'guardian', 'guardianContact', 'photo', 'photoUpdatedAt'])
-        && request.resource.data.keys().hasAll(['name', 'program', 'yearLevel', 'birthdate', 'contact', 'address', 'guardian', 'guardianContact'])
+        && request.resource.data.keys().hasOnly(['name', 'program', 'yearLevel', 'birthdate', 'contact', 'email', 'address', 'guardian', 'guardianContact', 'photo', 'photoUpdatedAt'])
+        && request.resource.data.keys().hasAll(['name', 'program', 'yearLevel', 'birthdate', 'contact', 'email', 'address', 'guardian', 'guardianContact'])
         && validStudent(request.resource.data)
         // The Add student form always sends the ID photo (a small JPEG data URI) together with its upload time.
         // The CSV import adds students WITHOUT a photo: the Registrar uploads each one afterwards, and an ID
@@ -133,7 +138,7 @@ service cloud.firestore {
                 && request.resource.data.photoUpdatedAt == request.time));
       // It can also set or remove the ID photo (a small JPEG data URI) and its upload time.
       allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'program', 'yearLevel', 'birthdate', 'contact', 'address', 'guardian', 'guardianContact', 'photo', 'photoUpdatedAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'program', 'yearLevel', 'birthdate', 'contact', 'email', 'address', 'guardian', 'guardianContact', 'photo', 'photoUpdatedAt'])
         && validStudent(request.resource.data)
         && (!('photo' in request.resource.data)
             || (request.resource.data.photo is string

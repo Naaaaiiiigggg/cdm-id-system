@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Literal, Optional
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 from ..core import config
 
@@ -28,6 +28,9 @@ def _real_date(v: Optional[str]) -> Optional[str]:
     return v
 
 
+EMAIL = r"^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$"
+
+
 class StudentCreate(BaseModel):
     studentNo: str = Field(..., pattern=STUDENT_NO, examples=["00-00000"])
     name: str = Field(..., min_length=2, examples=["Jose Reyes"])
@@ -35,11 +38,14 @@ class StudentCreate(BaseModel):
     yearLevel: YearLevel = Field(..., examples=["3rd Year"])
     birthdate: str = Field(..., pattern=BIRTHDATE, examples=["2004-07-02"])
     contact: str = Field(..., pattern=PHONE, examples=["09123456789"])
+    email: str = Field(..., pattern=EMAIL, max_length=120, examples=["juan.reyes@example.com"],
+                       description="Personal email. The student's account is created with this address only.")
     address: str = Field(..., min_length=5, max_length=150, examples=["Block 1 Lot 2, Sample Street, Sample Town, Rizal"])
     guardian: str = Field(..., min_length=2, max_length=80, examples=["Maria Reyes"])
     guardianContact: str = Field(..., pattern=PHONE, examples=["09987654321"])
 
     _check_birthdate = field_validator("birthdate")(_real_date)
+    _lower_email = field_validator("email", mode="before")(lambda v: v.strip().lower() if isinstance(v, str) else v)
 
 
 class StudentUpdate(BaseModel):
@@ -48,11 +54,13 @@ class StudentUpdate(BaseModel):
     yearLevel: Optional[YearLevel] = None
     birthdate: Optional[str] = Field(None, pattern=BIRTHDATE)
     contact: Optional[str] = Field(None, pattern=PHONE)
+    email: Optional[str] = Field(None, pattern=EMAIL, max_length=120)
     address: Optional[str] = Field(None, min_length=5, max_length=150)
     guardian: Optional[str] = Field(None, min_length=2, max_length=80)
     guardianContact: Optional[str] = Field(None, pattern=PHONE)
 
     _check_birthdate = field_validator("birthdate")(_real_date)
+    _lower_email = field_validator("email", mode="before")(lambda v: v.strip().lower() if isinstance(v, str) else v)
 
 
 class RequestCreate(BaseModel):
@@ -68,3 +76,17 @@ class RequestStatusUpdate(BaseModel):
     pickupFrom: Optional[str] = Field(None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$", examples=["09:00"])
     pickupTo: Optional[str] = Field(None, pattern=r"^([01]\d|2[0-3]):[0-5]\d$", examples=["16:00"])
     pickupBring: Optional[str] = Field(None, max_length=100, examples=["Valid ID"])
+
+
+class SuspendRequest(BaseModel):
+    reason: str = Field(..., min_length=1, max_length=100, examples=["Unpaid fees"])
+    message: str = Field(..., min_length=1, max_length=300, examples=["Please visit the Registrar's office."])
+    permanent: bool = False
+    until: Optional[str] = Field(None, pattern=BIRTHDATE, examples=["2026-12-20"],
+                                 description="Date the account turns back on (YYYY-MM-DD). Required unless permanent is true.")
+
+    @model_validator(mode="after")
+    def _until_required(self):
+        if not self.permanent and not self.until:
+            raise ValueError("until is required unless permanent is true")
+        return self

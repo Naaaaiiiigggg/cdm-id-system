@@ -10,17 +10,15 @@ import KV from '../../components/KV';
 import { checkVerified, completeRegistration, createLogin, sendVerification, verifyStudent } from '../../services/auth';
 import { friendly } from '../../services/errors';
 import { programName, instituteName } from '../../data/programs';
-import { EMAIL_RE, PASSWORD_RULES, STUDENT_NO_RE, formatStudentNo, isStrongPassword, longDate, maskPhone } from '../../utils/format';
+import { PASSWORD_RULES, STUDENT_NO_RE, formatStudentNo, isStrongPassword, longDate } from '../../utils/format';
 import { C, common } from '../../theme';
 
-// Steps: 1 student number + birthdate, 2 "Is this you?", 3 personal email + password, 4 verify the email
+// Steps: 1 student number + birthdate, 2 "Is this you?" (the Registrar's email is shown read-only), 3 password, 4 verify the email
 export default function Register({ onDone, onBack }) {
   const [step, setStep] = useState(1);
   const [num, setNum] = useState('');
   const [bd, setBd] = useState('');
   const [rec, setRec] = useState(null);
-  const [em, setEm] = useState('');
-  const [em2, setEm2] = useState('');
   const [p1, setP1] = useState('');
   const [p2, setP2] = useState('');
   const [err, setErr] = useState('');
@@ -28,7 +26,8 @@ export default function Register({ onDone, onBack }) {
   const [note, setNote] = useState('');   // step 4: "link sent"
   const [cool, setCool] = useState(0);    // step 4: seconds until Resend is allowed again
   const checking = useRef(false);
-  const accountEmail = em.trim().toLowerCase();
+  // The account is created with the email the Registrar recorded. The student cannot change it here.
+  const accountEmail = rec ? rec.email : '';
 
   // Resend countdown
   useEffect(() => {
@@ -43,7 +42,7 @@ export default function Register({ onDone, onBack }) {
     setBusy(true);
     setErr('');
     try {
-      setRec(await verifyStudent({ studentNo: num, birthdate: bd }));
+      setRec({ ...(await verifyStudent({ studentNo: num, birthdate: bd })), birthdate: bd });
       setStep(2);
     } catch (e) {
       setErr(friendly(e));
@@ -52,15 +51,13 @@ export default function Register({ onDone, onBack }) {
   };
 
   const create = async () => {
-    const email = em.trim().toLowerCase();
-    if (!EMAIL_RE.test(email)) return setErr('Enter a valid personal email address.');
-    if (email !== em2.trim().toLowerCase()) return setErr('The two emails do not match.');
+    if (!accountEmail) return setErr('Start the registration again.');
     if (!isStrongPassword(p1)) return setErr('Your password does not meet all the requirements below.');
     if (p1 !== p2) return setErr('Passwords do not match.');
     setBusy(true);
     setErr('');
     try {
-      await createLogin({ email, password: p1 });
+      await createLogin({ email: accountEmail, password: p1 });
       setBusy(false);
       setStep(4);
       sendMail();
@@ -141,12 +138,9 @@ export default function Register({ onDone, onBack }) {
           <KV k="Institute" v={instituteName(rec.program)} />
           <KV k="Year level" v={rec.yearLevel} />
           <KV k="Birthdate" v={longDate(rec.birthdate)} />
-          <KV k="Contact" v={maskPhone(rec.contact)} />
-          <KV k="Address" v={rec.address || '—'} />
-          <KV k="Guardian" v={rec.guardian || '—'} />
-          <KV k="Guardian no." v={maskPhone(rec.guardianContact)} />
+          <KV k="Email" v={rec.email} />
         </Card>
-        <Text style={[common.mu, { marginTop: 10 }]}>These details come from the Registrar and cannot be edited here.</Text>
+        <Text style={[common.mu, { marginTop: 10 }]}>These details come from the Registrar and cannot be edited here. Your account will use the email shown above, so the verification link goes there.</Text>
         <Btn title="Yes, this is me" onPress={() => { setErr(''); setStep(3); }} />
         <Btn title="No, go back" kind="ghost" onPress={() => setStep(1)} />
       </AuthShell>
@@ -173,9 +167,7 @@ export default function Register({ onDone, onBack }) {
   return (
     <AuthShell>
       <Back onPress={() => { setErr(''); setStep(2); }} title="Your login" />
-      <Text style={common.mu}>You will sign in with this email, and we will send password reset links to it.</Text>
-      <Field label="Personal email" placeholder="e.g. yourname@gmail.com" keyboardType="email-address" value={em} onChangeText={setEm} />
-      <Field label="Confirm email" placeholder="Type it again" keyboardType="email-address" value={em2} onChangeText={setEm2} />
+      <Text style={common.mu}>You will sign in with {accountEmail}. Password reset links are sent to it too.</Text>
       <Field label="Create password" secureTextEntry value={p1} onChangeText={setP1} />
       <View style={{ marginTop: 10, gap: 4 }}>
         {PASSWORD_RULES.map((r) => {

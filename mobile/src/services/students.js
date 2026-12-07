@@ -43,7 +43,7 @@ export async function listAccounts() {
     const u = users[d.id];
     const status = u ? u.status : 'Not registered';
     list.push({
-      studentNo: d.id, name: r.name, program: r.program, yearLevel: r.yearLevel, contact: r.contact || '',
+      studentNo: d.id, name: r.name, program: r.program, yearLevel: r.yearLevel, contact: r.contact || '', personalEmail: r.email || '',
       photo: r.photo || '', birthdate: r.birthdate || '', address: r.address || '', guardian: r.guardian || '', guardianContact: r.guardianContact || '',
       uid: u ? u.uid : null, email: u ? u.email : '', status,
       suspension: u && status === 'Suspended' ? suspensionInfo(u) : null,

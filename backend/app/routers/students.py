@@ -39,7 +39,7 @@ def create_student(payload: StudentCreate, admin: dict = Depends(require_admin))
 def list_students(admin: dict = Depends(require_admin)):
     registered = {d.id for d in db.collection("registered_students").stream()}
     # select(): download only the text fields, not the photos
-    fields = ["name", "program", "yearLevel", "birthdate", "contact", "address", "guardian", "guardianContact"]
+    fields = ["name", "program", "yearLevel", "birthdate", "contact", "email", "address", "guardian", "guardianContact"]
     out = [{"studentNo": d.id, **clean(d.to_dict()), "registered": d.id in registered}
            for d in db.collection(COL).select(fields).stream()]
     return sorted(out, key=lambda s: s.get("name", ""))

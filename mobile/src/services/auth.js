@@ -196,22 +196,32 @@ export const finishReset = (code, password) => confirmPasswordReset(auth, code, 
       The student opens it and VerifyEmail.js confirms the email with Firebase.
    4. checkVerified + completeRegistration: once Firebase says the email is verified, the student's
       profile is saved. firestore.rules also require email_verified, so this cannot be skipped. */
+const VERIFY_STUDENT_API = 'https://cdm-id-pwa.vercel.app/api/verify-student';
+
+// The server (api/verify-student.js) checks the Registrar record and the attempt limits. It returns only
+// name, program, year level and the Registrar's email for this student. The browser cannot read the list itself.
 export async function verifyStudent({ studentNo, birthdate }) {
   registering = true;
   if (auth.currentUser && !auth.currentUser.isAnonymous) await signOut(auth);
   if (!auth.currentUser) await signInAnonymously(auth);
+  const token = await auth.currentUser.getIdToken();
+  let r;
   try {
-    await setDoc(doc(db, 'verifications', auth.currentUser.uid), {
-      studentNo, birthdate, createdAt: serverTimestamp(),
+    r = await fetch(VERIFY_STUDENT_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ studentNo, birthdate }),
     });
   } catch (e) {
-    const err = new Error('We could not match this student number and birthdate with the Registrar list, or this number already has an account.');
+    throw new Error('No connection. Check your internet and try again.');
+  }
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const err = new Error(body.error || 'Could not check your details. Please try again.');
     err.code = 'app/not-verified';
     throw err;
   }
-  const snap = await getDoc(doc(db, 'registrar_students', studentNo));
-  if (!snap.exists()) throw new Error('Student record not found. Please see the Registrar.');
-  return snap.data();
+  return body;
 }
 
 // Links the guest to an email + password. The profile is saved later, after the email is verified.

@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core import config
-from app.routers import auth_login, me, media, requests, students
+from app.routers import accounts, auth_login, me, media, requests, students
 
 app = FastAPI(
     title="CdM Student ID API",
@@ -18,10 +18,6 @@ app.include_router(me.router)
 app.include_router(students.router)
 app.include_router(media.router)
 app.include_router(requests.router)
+app.include_router(accounts.router)
 
-from fastapi.responses import RedirectResponse
-
-@app.get("/", include_in_schema=False)
-def root():
-    return RedirectResponse(url="/docs")
 

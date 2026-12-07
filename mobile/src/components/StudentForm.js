@@ -29,7 +29,8 @@ export default function StudentForm({
   onCancel,
   photoSlot,
 }) {
-  const [f, setF] = useState({ ...EMPTY_STUDENT, ...(initial || {}) });
+  // The personal email is the Registrar's copy (personalEmail). Not the account's email, which is shown elsewhere.
+  const [f, setF] = useState(() => ({ ...EMPTY_STUDENT, ...(initial || {}), email: initial ? initial.personalEmail || '' : '' }));
   const [localErr, setLocalErr] = useState("");
   const set = (k) => (v) => setF((p) => ({ ...p, [k]: v }));
 
@@ -117,6 +118,15 @@ export default function StudentForm({
         onChangeText={(t) => set("contact")(formatPhone(t))}
         keyboardType="phone-pad"
         maxLength={11}
+      />
+      <Field
+        label="Personal email"
+        placeholder="name@example.com"
+        value={f.email}
+        onChangeText={(t) => set("email")(t.trim())}
+        keyboardType="email-address"
+        autoCapitalize="none"
+        autoCorrect={false}
       />
       <AddressPicker value={f.address} onChange={set("address")} />
       <Field

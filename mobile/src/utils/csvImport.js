@@ -4,10 +4,10 @@ import { PROGRAM_CODES, YEAR_LEVELS, cleanStudent, formatStudentNo, validateStud
 
 export const MAX_ROWS = 500;
 
-export const COLUMNS = ['studentNo', 'name', 'program', 'yearLevel', 'birthdate', 'contact', 'address', 'guardian', 'guardianContact'];
+export const COLUMNS = ['studentNo', 'name', 'program', 'yearLevel', 'birthdate', 'contact', 'email', 'address', 'guardian', 'guardianContact'];
 const LABELS = {
   studentNo: 'Student number', name: 'Name', program: 'Program', yearLevel: 'Year level', birthdate: 'Birthdate',
-  contact: 'Contact number', address: 'Address', guardian: "Guardian's name", guardianContact: "Guardian's contact number",
+  contact: 'Contact number', email: 'Personal email', address: 'Address', guardian: "Guardian's name", guardianContact: "Guardian's contact number",
 };
 
 // Header names that are accepted for each column (lower case, letters and digits only).
@@ -18,6 +18,7 @@ const ALIASES = {
   yearLevel: ['yearlevel', 'year', 'level'],
   birthdate: ['birthdate', 'birthday', 'dateofbirth', 'dob'],
   contact: ['contact', 'contactnumber', 'contactno', 'mobile', 'mobilenumber', 'phone', 'phonenumber'],
+  email: ['email', 'personalemail', 'emailaddress'],
   address: ['address'],
   guardian: ['guardian', 'guardianname', 'parent', 'parentname'],
   guardianContact: ['guardiancontact', 'guardiancontactnumber', 'guardiancontactno', 'guardianphone', 'guardianmobile', 'parentcontact', 'parentcontactnumber', 'parentmobile', 'parentphone'],
@@ -25,8 +26,8 @@ const ALIASES = {
 
 export const TEMPLATE_CSV = [
   COLUMNS.join(','),
-  '24-00001,"Dela Cruz, Juan A.",BSIT,1st Year,2006-03-15,09171234567,"12 Rizal St, Montalban, Rizal",Maria Dela Cruz,09181234567',
-  '24-00002,"Santos, Maria B.",BSCPE,2nd Year,2005-11-02,09191234567,"45 Mabini Ave, Rodriguez, Rizal",Pedro Santos,09201234567',
+  '24-00001,"Dela Cruz, Juan A.",BSIT,1st Year,2006-03-15,09171234567,juan.delacruz@example.com,"12 Rizal St, Montalban, Rizal",Maria Dela Cruz,09181234567',
+  '24-00002,"Santos, Maria B.",BSCPE,2nd Year,2005-11-02,09191234567,maria.santos@example.com,"45 Mabini Ave, Rodriguez, Rizal",Pedro Santos,09201234567',
 ].join('\r\n');
 
 // ---------------- CSV text -> rows of cells ----------------
@@ -130,6 +131,7 @@ export function readStudents(text, existing = new Set()) {
       yearLevel: normalizeYear(raw.yearLevel),
       birthdate: '',
       contact: normalizePhone(raw.contact),
+      email: raw.email.trim().toLowerCase(),
       address: raw.address,
       guardian: raw.guardian,
       guardianContact: normalizePhone(raw.guardianContact),
@@ -138,6 +140,7 @@ export function readStudents(text, existing = new Set()) {
     let problem = '';
     const bd = parseDate(raw.birthdate);
     if (bd.error) problem = bd.error; else f.birthdate = bd.value;
+    if (!problem && !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(f.email)) problem = 'Personal email is missing or not valid.';
     if (!problem) {
       problem = validateStudent(f, true);
       if (problem.includes('program')) problem += ` You wrote "${raw.program}".`;
