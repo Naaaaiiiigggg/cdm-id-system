@@ -6,7 +6,6 @@ import {
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { CLEARED, studentNotice, suspensionEnded } from '../utils/suspension';
-import { forgetPushDevice } from './push';
 
 // While a student is registering, the app must not jump into the main screens
 // until the "Is this you?" confirmation has been shown.
@@ -151,7 +150,8 @@ export async function changePassword(current, next) {
 
 // Before signing out, stop pushes to this device so the next person using it does not get this student's alerts.
 export const signOutUser = async () => {
-  await forgetPushDevice().catch(() => {});
+  // Loaded only when needed, so the push (messaging) code stays out of the login page's download.
+  await import('./push').then((m) => m.forgetPushDevice()).catch(() => {});
   return signOut(auth);
 };
 

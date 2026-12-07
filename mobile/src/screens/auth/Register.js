@@ -159,7 +159,7 @@ export default function Register({ onDone, onBack }) {
         <Text style={common.err}>{err}</Text>
         <Btn title={busy ? 'Checking…' : "I've verified my email"} onPress={busy ? () => {} : () => confirm(false)} />
         <Btn title={cool > 0 ? `Resend email (${cool}s)` : 'Resend email'} kind="ghost" onPress={cool > 0 ? () => {} : sendMail} />
-        <Btn title="Wrong email? Start over" kind="ghost" onPress={onBack} />
+        <Btn title="Back" kind="ghost" onPress={onBack} />
       </AuthShell>
     );
   }

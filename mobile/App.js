@@ -1,6 +1,6 @@
 import { Platform } from "react-native";
 import WebFrame from "./src/components/WebFrame";
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { StatusBar } from "expo-status-bar";
 import {
   ActivityIndicator,
@@ -35,16 +35,17 @@ import ForgotPassword from "./src/screens/auth/ForgotPassword";
 import ResetPassword from "./src/screens/auth/ResetPassword";
 import VerifyEmail from "./src/screens/auth/VerifyEmail";
 
-import StudentHome from "./src/screens/student/StudentHome";
-import StudentRequest from "./src/screens/student/StudentRequest";
-import StudentAlerts from "./src/screens/student/StudentAlerts";
-import StudentSettings from "./src/screens/student/StudentSettings";
+// Student and admin screens load only after sign-in, so the login page downloads less code.
+const StudentHome = lazy(() => import("./src/screens/student/StudentHome"));
+const StudentRequest = lazy(() => import("./src/screens/student/StudentRequest"));
+const StudentAlerts = lazy(() => import("./src/screens/student/StudentAlerts"));
+const StudentSettings = lazy(() => import("./src/screens/student/StudentSettings"));
 
-import AdminDashboard from "./src/screens/admin/AdminDashboard";
-import AdminRequests from "./src/screens/admin/AdminRequests";
-import AdminAccounts from "./src/screens/admin/AdminAccounts";
-import AdminActivity from "./src/screens/admin/AdminActivity";
-import AdminProfile from "./src/screens/admin/AdminProfile";
+const AdminDashboard = lazy(() => import("./src/screens/admin/AdminDashboard"));
+const AdminRequests = lazy(() => import("./src/screens/admin/AdminRequests"));
+const AdminAccounts = lazy(() => import("./src/screens/admin/AdminAccounts"));
+const AdminActivity = lazy(() => import("./src/screens/admin/AdminActivity"));
+const AdminProfile = lazy(() => import("./src/screens/admin/AdminProfile"));
 
 // The reset link in the email opens the app as  /?mode=resetPassword&oobCode=...  (web only).
 function readResetCode() {
@@ -266,12 +267,12 @@ export default function App() {
                   session.role !== "admin" && { maxWidth: 860 },
                 ]}
               >
-                {body}
+                <Suspense fallback={<ActivityIndicator color={C.g7} style={{ marginTop: 40 }} />}>{body}</Suspense>
               </View>
             </View>
           ) : (
             <View style={{ flex: 1 }} role="main">
-              {body}
+              <Suspense fallback={<ActivityIndicator color={C.g7} style={{ marginTop: 40 }} />}>{body}</Suspense>
             </View>
           )}
           {tabs && !wide && (
