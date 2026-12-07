@@ -1,6 +1,6 @@
 import {
   EmailAuthProvider, GoogleAuthProvider, applyActionCode, confirmPasswordReset, deleteUser, linkWithCredential,
-  linkWithPopup, reauthenticateWithCredential, signInAnonymously, signInWithEmailAndPassword, signInWithPopup, signOut,
+  linkWithPopup, reauthenticateWithCredential, signInAnonymously, signInWithCustomToken, signInWithEmailAndPassword, signInWithPopup, signOut,
   unlink, updatePassword, verifyPasswordResetCode,
 } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
@@ -225,10 +225,27 @@ export async function verifyStudent({ studentNo, birthdate }) {
 }
 
 // Links the guest to an email + password. The profile is saved later, after the email is verified.
-export async function createLogin({ email, password }) {
+// The server gives this guest account the Registrar's email (never shown to the student) and the password,
+// then returns a custom token. The app signs in with it, so the account keeps the same uid.
+const CREATE_LOGIN_API = 'https://cdm-id-pwa.vercel.app/api/create-login';
+
+export async function createLogin({ password }) {
   const user = auth.currentUser;
   if (!user) throw new Error('Your session expired. Please start again.');
-  await linkWithCredential(user, EmailAuthProvider.credential(email, password));
+  const token = await user.getIdToken();
+  let r;
+  try {
+    r = await fetch(CREATE_LOGIN_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ password }),
+    });
+  } catch (e) {
+    throw new Error('No connection. Check your internet and try again.');
+  }
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error || 'Could not create your account. Please try again.');
+  await signInWithCustomToken(auth, body.token);
 }
 
 const VERIFY_API = 'https://cdm-id-pwa.vercel.app/api/send-verification';

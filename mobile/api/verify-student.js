@@ -8,6 +8,8 @@
 // address the account can be created with, so a stranger who knows the details still cannot
 // finish registration without access to that inbox.
 //
+// The email is returned MASKED (g******012@gmail.com). The full address stays on the server and is used
+// by api/create-login.js, so the guest never sees it.
 // Brute-force limits (counted in Firestore, so they hold across serverless instances):
 //   - 5 attempts per student number per 15 minutes
 //   - 20 attempts per guest account per hour
@@ -19,6 +21,12 @@ const STUDENT_NO_RE = /^\d{2}-\d{5}$/;
 const BIRTHDATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const NO_MATCH = 'We could not match this student number and birthdate with the Registrar list, or this number already has an account.';
 const LIMITED = 'Too many attempts. Please wait a while and try again, or see the Registrar.';
+
+function maskEmail(email) {
+  const [local, domain] = email.split('@');
+  if (local.length <= 2) return local[0] + '*'.repeat(local.length - 1) + '@' + domain;
+  return local[0] + '*'.repeat(Math.max(local.length - 4, 1)) + local.slice(-3) + '@' + domain;
+}
 
 let db;
 function init() {
@@ -98,7 +106,7 @@ module.exports = async (req, res) => {
       name: rec.name,
       program: rec.program,
       yearLevel: rec.yearLevel,
-      email,
+      emailMasked: maskEmail(email),
     });
   } catch (e) {
     console.error('verify-student failed:', e.code || '', e.message);

@@ -27,7 +27,7 @@ export default function Register({ onDone, onBack }) {
   const [cool, setCool] = useState(0);    // step 4: seconds until Resend is allowed again
   const checking = useRef(false);
   // The account is created with the email the Registrar recorded. The student cannot change it here.
-  const accountEmail = rec ? rec.email : '';
+  const accountEmail = rec ? rec.emailMasked : '';
 
   // Resend countdown
   useEffect(() => {
@@ -57,7 +57,7 @@ export default function Register({ onDone, onBack }) {
     setBusy(true);
     setErr('');
     try {
-      await createLogin({ email: accountEmail, password: p1 });
+      await createLogin({ password: p1 });
       setBusy(false);
       setStep(4);
       sendMail();
@@ -138,7 +138,7 @@ export default function Register({ onDone, onBack }) {
           <KV k="Institute" v={instituteName(rec.program)} />
           <KV k="Year level" v={rec.yearLevel} />
           <KV k="Birthdate" v={longDate(rec.birthdate)} />
-          <KV k="Email" v={rec.email} />
+          <KV k="Email" v={rec.emailMasked} />
         </Card>
         <Text style={[common.mu, { marginTop: 10 }]}>These details come from the Registrar and cannot be edited here. Your account will use the email shown above, so the verification link goes there.</Text>
         <Btn title="Yes, this is me" onPress={() => { setErr(''); setStep(3); }} />
