@@ -69,11 +69,36 @@ module.exports = async (req, res) => {
       return res.status(409).json({ error: 'This account already has a different email. Start the registration again.' });
     }
 
+    // A login with this email may be left over from an earlier attempt by the SAME student that was never
+    // verified and never saved a profile (the student closed the page at the email step). Remove only that.
+    // Anything else (verified, has a profile, or belongs to another student number) is refused.
+    let existing = null;
+    try {
+      existing = await getAuth().getUserByEmail(email);
+    } catch (e) {
+      if (e.code !== 'auth/user-not-found') throw e;
+    }
+    if (existing && existing.uid !== uid) {
+      const profile = await db.collection('users').doc(existing.uid).get();
+      const oldVerif = await db.collection('verifications').doc(existing.uid).get();
+      const sameStudent = oldVerif.exists && oldVerif.data().studentNo === studentNo;
+      if (!existing.emailVerified && !profile.exists && sameStudent) {
+        await getAuth().deleteUser(existing.uid);
+        await db.collection('verifications').doc(existing.uid).delete();
+      } else {
+        return res.status(409).json({
+          error: 'This email is already used by another account. Please see the Registrar.',
+        });
+      }
+    }
+
     try {
       await getAuth().updateUser(uid, { email, password, emailVerified: false });
     } catch (e) {
       if (e.code === 'auth/email-already-exists') {
-        return res.status(409).json({ error: 'This email already has an account. Please see the Registrar.' });
+        return res.status(409).json({
+          error: 'This email is already used by another account. Please see the Registrar.',
+        });
       }
       throw e;
     }
