@@ -247,3 +247,27 @@ export async function savePhotos(items, onProgress) {
   }
   return { saved, failed };
 }
+
+// ---------------- Delete many students at once (admin only) ----------------
+// Calls api/delete-students.js, because deleting an ID request and a saved signature needs the server.
+// dryRun: true returns { willDelete, skipped, missing } without deleting anything.
+// Otherwise returns { deleted, skipped, missing }.
+const DELETE_API = `${(process.env.EXPO_PUBLIC_API_BASE || 'https://cdm-id-pwa.vercel.app').replace(/[/]+$/, '')}/api/delete-students`;
+export async function batchDeleteStudents(studentNos, { dryRun = false } = {}) {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Your session expired. Please sign in again.');
+  const token = await user.getIdToken();
+  let r;
+  try {
+    r = await fetch(DELETE_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ studentNos, dryRun }),
+    });
+  } catch (e) {
+    throw new Error('No connection. Check your internet and try again.');
+  }
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error || 'The students could not be deleted. Please try again.');
+  return body;
+}

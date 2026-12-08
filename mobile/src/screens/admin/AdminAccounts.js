@@ -10,8 +10,9 @@ import ImportStudentsModal from '../../components/ImportStudentsModal';
 import BulkPhotoModal from '../../components/BulkPhotoModal';
 import Pager from '../../components/Pager';
 import useLoad from '../../utils/useLoad';
+import { confirmDialog } from '../../utils/dialog';
 import usePaged from '../../utils/usePaged';
-import { listAccounts } from '../../services/students';
+import { batchDeleteStudents, listAccounts } from '../../services/students';
 import { useWide } from '../../utils/wide';
 import { fmtLong } from '../../utils/suspension';
 import { C, common } from '../../theme';
@@ -37,6 +38,8 @@ export default function AdminAccounts() {
   const [importing, setImporting] = useState(false);
   const [uploadingPhotos, setUploadingPhotos] = useState(false);
   const [flash, setFlash] = useState('');
+  const [picked, setPicked] = useState(() => new Set()); // student numbers ticked for batch delete
+  const [deleting, setDeleting] = useState(false);
 
   const all = load.data || [];
   const count = (f) => all.filter((a) => matchesFilter(a, f)).length;
@@ -47,6 +50,51 @@ export default function AdminAccounts() {
     return [a.name, a.studentNo, a.email, a.program].some((v) => (v || '').toLowerCase().includes(needle));
   });
   const paged = usePaged(list, PAGE_SIZE, `${filter}|${needle}`);
+  // Only students with no account yet can be deleted here; the server skips the others anyway.
+  const deletable = (a) => a.status === 'Not registered';
+  const togglePick = (no) => setPicked((prev) => {
+    const next = new Set(prev);
+    if (next.has(no)) next.delete(no); else next.add(no);
+    return next;
+  });
+  const shownDeletable = list.filter(deletable).map((a) => a.studentNo);
+  const allShownPicked = shownDeletable.length > 0 && shownDeletable.every((no) => picked.has(no));
+  const toggleAllShown = () => setPicked(allShownPicked ? new Set() : new Set(shownDeletable));
+
+  // Preview first (nothing is deleted), ask the Registrar to confirm, then delete.
+  const removeSelected = async () => {
+    const nos = [...picked];
+    if (nos.length === 0) return;
+    setFlash('');
+    setDeleting(true);
+    try {
+      const preview = await batchDeleteStudents(nos, { dryRun: true });
+      if (preview.willDelete.length === 0) {
+        setFlash('Nothing to delete. Students with an account cannot be deleted; suspend the account instead.');
+        return;
+      }
+      const extra = [];
+      if (preview.skipped.length) extra.push(`${preview.skipped.length} skipped (they have an account).`);
+      if (preview.missing.length) extra.push(`${preview.missing.length} not on the list anymore.`);
+      const ok = await confirmDialog({
+        title: `Delete ${preview.willDelete.length} student${preview.willDelete.length === 1 ? '' : 's'}?`,
+        message: ['Their Registrar record and photo, saved signature and ID requests will be removed. This cannot be undone.', ...extra].join('\n\n'),
+        confirmText: 'Delete',
+        destructive: true,
+      });
+      if (!ok) return;
+      const res = await batchDeleteStudents(preview.willDelete.map((s) => s.studentNo));
+      setPicked(new Set());
+      const skipped = res.skipped.length ? ` ${res.skipped.length} skipped (they have an account).` : '';
+      setFlash(`Deleted ${res.deleted.length} student${res.deleted.length === 1 ? '' : 's'}.${skipped}`);
+      load.reload();
+    } catch (e) {
+      setFlash(e.message);
+    } finally {
+      setDeleting(false);
+    }
+  };
+
   // keep the pop-up showing the freshest copy of the selected student
   const current = sel ? all.find((a) => a.studentNo === sel.studentNo) || sel : null;
 
@@ -84,6 +132,23 @@ export default function AdminAccounts() {
       </ScrollView>
 
       <Text style={[common.mu, { marginTop: 12 }]}>{list.length} student{list.length === 1 ? '' : 's'} · tap one to see their account</Text>
+      {Platform.OS === 'web' && picked.size > 0 ? (
+        <View style={[styles.bulkBar, !wide && styles.bulkBarNarrow]}>
+          <TouchableOpacity style={styles.bulkPick} onPress={toggleAllShown}>
+            <Feather name={allShownPicked ? 'check-square' : 'square'} size={15} color={C.g7} />
+            <Text style={styles.bulkTx}>{allShownPicked ? 'Clear' : 'Select all'}</Text>
+          </TouchableOpacity>
+          <Text style={[common.mu, styles.count]}>{picked.size} selected</Text>
+          <TouchableOpacity
+            style={[styles.delBtn, !wide && styles.delBtnNarrow, deleting && { opacity: 0.5 }]}
+            disabled={deleting}
+            onPress={removeSelected}
+          >
+            <Feather name="trash-2" size={15} color="#fff" />
+            <Text style={styles.addTx}>{deleting ? 'Deleting…' : 'Delete'}</Text>
+          </TouchableOpacity>
+        </View>
+      ) : null}
 
       {list.length === 0 ? (
         <Card><Text style={common.mu}>{all.length === 0 ? 'No students on the Registrar list yet.' : 'No students match.'}</Text></Card>
@@ -91,6 +156,7 @@ export default function AdminAccounts() {
         <Card style={{ paddingVertical: 4, paddingHorizontal: 0 }}>
           {wide ? (
             <View style={[common.listRow, styles.head]}>
+              {Platform.OS === 'web' ? <View style={{ width: 28 }} /> : null}
               <Text style={[styles.hd, { flex: 3 }]}>NAME</Text>
               <Text style={[styles.hd, { flex: 1.3 }]}>STUDENT NO.</Text>
               <Text style={[styles.hd, { flex: 1.5 }]}>PROGRAM</Text>
@@ -109,6 +175,13 @@ export default function AdminAccounts() {
                 (pressed || hovered) && { backgroundColor: C.g1 },
               ]}
             >
+              {Platform.OS === 'web' ? (
+                deletable(a) ? (
+                  <Pressable onPress={() => togglePick(a.studentNo)} hitSlop={6} style={{ paddingRight: 10 }}>
+                    <Feather name={picked.has(a.studentNo) ? 'check-square' : 'square'} size={18} color={picked.has(a.studentNo) ? C.g9 : C.mu} />
+                  </Pressable>
+                ) : <View style={{ width: 28 }} />
+              ) : null}
               {wide ? (
                 <>
                   <View style={{ flex: 3 }}>
@@ -184,4 +257,11 @@ const styles = StyleSheet.create({
   chipTx: { fontSize: 12, fontWeight: '700', color: C.ink },
   head: { paddingHorizontal: 14, paddingVertical: 9, backgroundColor: C.g1 },
   hd: { fontSize: 11, fontWeight: '800', color: C.mu, letterSpacing: 0.8 },
+  bulkBar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 10 },
+  bulkBarNarrow: { flexWrap: 'nowrap' },
+  count: { flexShrink: 1 },
+  bulkTx: { color: C.g7, fontWeight: '800', fontSize: 12 },
+  delBtnNarrow: { paddingVertical: 9, paddingHorizontal: 12 },
+  bulkPick: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderColor: C.ln, backgroundColor: C.sf, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 10 },
+  delBtn: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: C.red || '#B3261E', borderRadius: 12, paddingVertical: 10, paddingHorizontal: 14 },
 });
