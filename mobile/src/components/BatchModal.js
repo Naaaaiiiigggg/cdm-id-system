@@ -26,6 +26,10 @@ export default function BatchModal({ requests, students, onClose, onDone }) {
   const [err, setErr] = useState('');
   const [result, setResult] = useState(null);
   const n = requests.length;
+  // Same limits as the single-request pickup date: from today, up to one year ahead.
+  const today = new Date();
+  const lastDay = new Date(today);
+  lastDay.setFullYear(lastDay.getFullYear() + 1);
   const nameOf = (r) => students[r.studentNo]?.name || r.studentNo;
 
   const submit = async () => {
@@ -105,7 +109,7 @@ export default function BatchModal({ requests, students, onClose, onDone }) {
                 {target === 'Ready for Pickup' ? (
                   <View style={styles.block}>
                     <Text style={styles.sub}>One pickup schedule for all {n} requests</Text>
-                    <DateField label="Pickup date (required)" placeholder="Select the pickup date" value={pDate} onChange={setPDate} minimumDate={new Date()} initialDate={new Date()} />
+                    <DateField label="Pickup date (required)" placeholder="Select the pickup date" value={pDate} onChange={setPDate} minimumDate={today} maximumDate={lastDay} initialDate={today} />
                     <TimeField label="From" value={pFrom} onChange={setPFrom} />
                     <TimeField label="To" value={pTo} onChange={setPTo} />
                     <Field label="What to bring (optional)" placeholder="e.g. Valid ID" value={pBring} onChangeText={setPBring} maxLength={100} autoCapitalize="sentences" />
