@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 
 from app.core import config
 from app.routers import accounts, auth_login, me, media, requests, students
@@ -21,3 +22,7 @@ app.include_router(requests.router)
 app.include_router(accounts.router)
 
 
+@app.get("/", include_in_schema=False)
+def root():
+    # FastAPI's RedirectResponse uses status 307 by default.
+    return RedirectResponse(url="/docs")
