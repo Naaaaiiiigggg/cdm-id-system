@@ -61,29 +61,22 @@ export default function AdminAccounts() {
   const allShownPicked = shownDeletable.length > 0 && shownDeletable.every((no) => picked.has(no));
   const toggleAllShown = () => setPicked(allShownPicked ? new Set() : new Set(shownDeletable));
 
-  // Preview first (nothing is deleted), ask the Registrar to confirm, then delete.
+  // Ask the Registrar to confirm right away (no server wait), then delete. The server still checks
+  // each student, so a student who has an account is skipped and reported after the delete.
   const removeSelected = async () => {
     const nos = [...picked];
     if (nos.length === 0) return;
     setFlash('');
+    const ok = await confirmDialog({
+      title: `Delete ${nos.length} student${nos.length === 1 ? '' : 's'}?`,
+      message: 'Their Registrar record and photo, saved signature and ID requests will be removed. This cannot be undone.',
+      confirmText: 'Delete',
+      destructive: true,
+    });
+    if (!ok) return;
     setDeleting(true);
     try {
-      const preview = await batchDeleteStudents(nos, { dryRun: true });
-      if (preview.willDelete.length === 0) {
-        setFlash('Nothing to delete. Students with an account cannot be deleted; suspend the account instead.');
-        return;
-      }
-      const extra = [];
-      if (preview.skipped.length) extra.push(`${preview.skipped.length} skipped (they have an account).`);
-      if (preview.missing.length) extra.push(`${preview.missing.length} not on the list anymore.`);
-      const ok = await confirmDialog({
-        title: `Delete ${preview.willDelete.length} student${preview.willDelete.length === 1 ? '' : 's'}?`,
-        message: ['Their Registrar record and photo, saved signature and ID requests will be removed. This cannot be undone.', ...extra].join('\n\n'),
-        confirmText: 'Delete',
-        destructive: true,
-      });
-      if (!ok) return;
-      const res = await batchDeleteStudents(preview.willDelete.map((s) => s.studentNo));
+      const res = await batchDeleteStudents(nos);
       setPicked(new Set());
       const skipped = res.skipped.length ? ` ${res.skipped.length} skipped (they have an account).` : '';
       setFlash(`Deleted ${res.deleted.length} student${res.deleted.length === 1 ? '' : 's'}.${skipped}`);
