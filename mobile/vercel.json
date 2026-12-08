@@ -1,4 +1,8 @@
 {
+"functions": {
+  "api/batch-status.js": { "maxDuration": 60 }
+},
+
   "buildCommand": "npx expo export -p web",
   "outputDirectory": "dist",
   "rewrites": [

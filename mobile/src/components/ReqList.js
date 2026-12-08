@@ -5,11 +5,13 @@ import Pill from './Pill';
 import { useWide } from '../utils/wide';
 import { formatDate } from '../utils/format';
 import { C, common } from '../theme';
+import { isFinal } from '../data/stageRules';
 
 // A card listing requests with the student name, request number, type and status.
 // Pass onPress(request) to make every row tappable (it also highlights on hover in a browser).
 // On a wide admin window it turns into a table with columns.
-export default function ReqList({ list, students, onPress }) {
+// selected (a Set of request numbers) and onToggle(request) add a checkbox to each row for batch updates.
+export default function ReqList({ list, students, onPress, selected, onToggle }) {
   const wide = useWide();
   if (list.length === 0) return <Card><Text style={common.mu}>Nothing here.</Text></Card>;
   return (
@@ -35,6 +37,20 @@ export default function ReqList({ list, students, onPress }) {
             (pressed || hovered) && onPress && { backgroundColor: C.g1 },
           ]}
         >
+          {onToggle ? (
+            <Pressable
+              hitSlop={8}
+              disabled={isFinal(r.status)}
+              onPress={() => onToggle(r)}
+              style={{ paddingRight: 10 }}
+            >
+              <Feather
+                name={selected?.has(r.requestNo) ? 'check-square' : 'square'}
+                size={20}
+                color={isFinal(r.status) ? C.ln : selected?.has(r.requestNo) ? C.g9 : C.mu}
+              />
+            </Pressable>
+          ) : null}
           {wide ? (
             <>
               <View style={{ flex: 3, gap: 3 }}>

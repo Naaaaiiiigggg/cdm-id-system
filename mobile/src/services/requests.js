@@ -224,3 +224,25 @@ export async function updateRequest(request, { status, note, pickup }) {
    emailStudent(alertRef.id); // not awaited: the Registrar's screen does not wait for the mail server
   pushStudent(alertRef.id); // same: best effort, never blocks or fails the update
 }
+
+// Admin: move many requests to one stage at once. The server (api/batch-status.js) checks each request
+// and returns a result per request, so one bad request never blocks the rest.
+const BATCH_API = `${(process.env.EXPO_PUBLIC_API_BASE || 'https://cdm-id-pwa.vercel.app').replace(/[/]+$/, '')}/api/batch-status`;
+export async function batchUpdateStatus({ requestNos, status, notes = {}, pickup = null }) {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Your session expired. Please sign in again.');
+  const token = await user.getIdToken();
+  let r;
+  try {
+    r = await fetch(BATCH_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ requestNos, status, notes, pickup }),
+    });
+  } catch (e) {
+    throw new Error('No connection. Check your internet and try again.');
+  }
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error || 'The batch could not be completed. Please try again.');
+  return body;
+}

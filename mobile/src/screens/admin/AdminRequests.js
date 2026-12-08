@@ -4,11 +4,14 @@ import Page from '../../components/Page';
 import ReqList from '../../components/ReqList';
 import Pager from '../../components/Pager';
 import ManageRequestModal from '../../components/ManageRequestModal';
+import BatchModal from '../../components/BatchModal';
+import Btn from '../../components/Btn';
 import useLoad from '../../utils/useLoad';
 import usePaged from '../../utils/usePaged';
 import { useWide } from '../../utils/wide';
 import { getAdminData } from '../../services/requests';
 import { C, STATUSES, common } from '../../theme';
+import { isFinal } from '../../data/stageRules';
 
 const TYPES = ['All types', 'New ID', 'Replacement'];
 const STATUS_FILTERS = ['All', ...STATUSES, 'Rejected'];
@@ -22,6 +25,8 @@ export default function AdminRequests({ initialStatus = 'All' }) {
   const [status, setStatus] = useState(STATUS_FILTERS.includes(initialStatus) ? initialStatus : 'All');
   const [q, setQ] = useState('');
   const [sel, setSel] = useState(null);
+  const [picked, setPicked] = useState(() => new Set()); // request numbers chosen for a batch update
+  const [batchOpen, setBatchOpen] = useState(false);
 
   const students = load.data?.students || {};
   const needle = q.trim().toLowerCase();
@@ -34,6 +39,13 @@ export default function AdminRequests({ initialStatus = 'All' }) {
   const paged = usePaged(list, PAGE_SIZE, `${type}|${status}|${needle}`);
   // keep the pop-up showing the freshest copy of the selected request
   const current = sel ? (load.data?.requests || []).find((r) => r.id === sel.id) || sel : null;
+  // A final request (Claimed) cannot be changed, so it cannot be selected for a batch.
+  const togglePick = (r) => !isFinal(r.status) && setPicked((p) => {
+    const next = new Set(p);
+    if (next.has(r.requestNo)) next.delete(r.requestNo); else next.add(r.requestNo);
+    return next;
+  });
+  const pickedRows = (load.data?.requests || []).filter((r) => picked.has(r.requestNo) && !isFinal(r.status));
 
   return (
     <Page title="Requests" load={load} scrollKey={paged.page}>
@@ -56,8 +68,31 @@ export default function AdminRequests({ initialStatus = 'All' }) {
       </ScrollView>
 
       <Text style={[common.mu, { marginTop: 12 }]}>{list.length} request{list.length === 1 ? '' : 's'} · tap one to manage it</Text>
-      <ReqList list={paged.rows} students={students} onPress={setSel} />
+      {picked.size > 0 ? (
+        <View style={styles.bar}>
+          <Text style={common.bold}>{picked.size} selected</Text>
+          <View style={styles.barBtns}>
+            <TouchableOpacity onPress={() => setPicked(new Set(paged.rows.filter((r) => !isFinal(r.status)).map((r) => r.requestNo)))}>
+              <Text style={styles.link}>Select this page</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setPicked(new Set())}>
+              <Text style={styles.link}>Clear</Text>
+            </TouchableOpacity>
+            <Btn title="Update selected" onPress={() => setBatchOpen(true)} style={{ paddingVertical: 9 }} />
+          </View>
+        </View>
+      ) : null}
+      <ReqList list={paged.rows} students={students} onPress={setSel} selected={picked} onToggle={togglePick} />
       <Pager {...paged} onChange={paged.setPage} />
+
+      {batchOpen ? (
+        <BatchModal
+          requests={pickedRows}
+          students={students}
+          onClose={() => setBatchOpen(false)}
+          onDone={() => { setBatchOpen(false); setPicked(new Set()); load.reload(); }}
+        />
+      ) : null}
 
       <ManageRequestModal
         request={current}
@@ -78,4 +113,7 @@ const styles = StyleSheet.create({
   chip: { borderWidth: 1, borderColor: C.ln, backgroundColor: C.sf, borderRadius: 20, paddingVertical: 7, paddingHorizontal: 13 },
   chipOn: { backgroundColor: C.g9, borderColor: C.g9 },
   chipTx: { fontSize: 12, fontWeight: '700', color: C.ink },
+  bar: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, backgroundColor: C.sf, borderWidth: 1, borderColor: C.gold, borderRadius: 12, padding: 12, marginTop: 10 },
+  barBtns: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 12 },
+  link: { fontSize: 13, fontWeight: '700', color: C.g7 },
 });
