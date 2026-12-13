@@ -98,8 +98,9 @@ module.exports = async (req, res) => {
 
     // The rules check this record when the account is created (users create rule).
     await db.collection('verifications').doc(uid).set({
-      studentNo, birthdate, createdAt: FieldValue.serverTimestamp(),
+      studentNo, birthdate, emailVerified: false, createdAt: FieldValue.serverTimestamp(),
     });
+    await db.collection('verify_pins').doc(uid).delete().catch(() => {});
 
     return res.status(200).json({
       studentNo,

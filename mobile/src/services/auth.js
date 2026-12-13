@@ -1,5 +1,5 @@
 import {
-  EmailAuthProvider, GoogleAuthProvider, applyActionCode, confirmPasswordReset, deleteUser, linkWithCredential,
+  EmailAuthProvider, GoogleAuthProvider, confirmPasswordReset, deleteUser,
   linkWithPopup, reauthenticateWithCredential, signInAnonymously, signInWithCustomToken, signInWithEmailAndPassword, signInWithPopup, signOut,
   unlink, updatePassword, verifyPasswordResetCode,
 } from 'firebase/auth';
@@ -187,15 +187,14 @@ export const checkResetCode = (code) => verifyPasswordResetCode(auth, code);
 export const finishReset = (code, password) => confirmPasswordReset(auth, code, password);
 
 /* Registration
-   1. verifyStudent: temporary guest login; Firestore rules confirm student number +
-      birthdate against the Registrar record (the list itself is never exposed).
-      Then that one record is read for "Is this you?".
-   2. createLogin: the guest is upgraded to a real account with the personal email.
-      The email is NOT trusted yet.
-   3. sendVerification: our serverless function (api/send-verification.js) emails a link.
-      The student opens it and VerifyEmail.js confirms the email with Firebase.
-   4. checkVerified + completeRegistration: once Firebase says the email is verified, the student's
-      profile is saved. firestore.rules also require email_verified, so this cannot be skipped. */
+   1. verifyStudent: temporary guest login; server confirms student number + birthdate against
+      the Registrar record and writes verifications/{uid} (the list itself is never exposed).
+   2. sendVerification: our serverless function (api/send-verification.js) emails a 6-digit PIN
+      to the Registrar's email and stores its hash in verify_pins/{uid}.
+   3. verifyPin: our serverless function (api/verify-pin.js) checks the 6-digit PIN and marks
+      verifications/{uid}.emailVerified = true.
+   4. createLogin + completeRegistration: only after the PIN is verified does the server attach
+      the email and chosen password to Firebase Auth (emailVerified: true), then the profile is saved. */
 const VERIFY_STUDENT_API = 'https://cdm-id-pwa.vercel.app/api/verify-student';
 
 // The server (api/verify-student.js) checks the Registrar record and the attempt limits. It returns only
@@ -249,42 +248,55 @@ export async function createLogin({ password }) {
 }
 
 const VERIFY_API = 'https://cdm-id-pwa.vercel.app/api/send-verification';
+const VERIFY_PIN_API = 'https://cdm-id-pwa.vercel.app/api/verify-pin';
 
-// Asks our function to email the verification link to the signed-in account's own email.
-// (The function reads the email from the account, never from this request.)
+// Asks our function to email a 6-digit verification code to the student's Registrar email.
 export async function sendVerification() {
   const user = auth.currentUser;
   if (!user) throw new Error('Your session expired. Please start again.');
   const token = await user.getIdToken();
-  const origin = typeof window !== 'undefined' && window.location ? window.location.origin : '';
   let r;
   try {
     r = await fetch(VERIFY_API, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ origin }),
+      body: JSON.stringify({}),
     });
   } catch (e) {
     const err = new Error('No connection. Check your internet and try again.');
     err.code = 'auth/network-request-failed';
     throw err;
   }
+  const body = await r.json().catch(() => ({}));
   if (r.status === 429) {
-    const err = new Error('Please wait a minute before asking for another email.');
+    const err = new Error(body.error || 'Please wait a minute before asking for another code.');
     err.code = 'auth/too-many-requests';
     throw err;
   }
-  if (!r.ok) throw new Error('We could not send the verification email right now. Please try again.');
+  if (!r.ok) throw new Error(body.error || 'We could not send the verification code right now. Please try again.');
+  return body;
 }
 
-// Has the student opened the link yet? Refreshes the account and the login token.
-export async function checkVerified() {
+// Verifies the 6-digit email code before allowing password creation.
+export async function verifyPin(pin) {
   const user = auth.currentUser;
   if (!user) throw new Error('Your session expired. Please start again.');
-  await user.reload();
-  if (!user.emailVerified) return false;
-  await user.getIdToken(true); // so the security rules see email_verified = true
-  return true;
+  const token = await user.getIdToken();
+  let r;
+  try {
+    r = await fetch(VERIFY_PIN_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ pin }),
+    });
+  } catch (e) {
+    const err = new Error('No connection. Check your internet and try again.');
+    err.code = 'auth/network-request-failed';
+    throw err;
+  }
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.error || 'Could not verify your code. Please try again.');
+  return body;
 }
 
 // Saves the student's profile. Only works once the email is verified (firestore.rules check it too).
@@ -329,25 +341,13 @@ async function resumeRegistration(user) {
   if (!v.exists()) return null;
   await user.reload();
   if (!user.emailVerified) {
-    let sent = false;
-    try { await sendVerification(); sent = true; } catch (e) { /* the message below still tells them what to do */ }
-    const err = new Error(
-      `Your email is not verified yet. ${sent ? 'We sent a new verification link to' : 'Open the verification link we emailed to'} ${user.email}, then sign in again.`,
-    );
+    const err = new Error('This registration was not completed. Tap Create an account to start again.');
     err.code = 'app/email-not-verified';
     throw err;
   }
   await user.getIdToken(true);
   await saveProfile(user, v.data().studentNo);
   return buildSession(user);
-}
-
-// The verification page (VerifyEmail.js) uses this. A link works only once, so the result is remembered
-// (otherwise a development double-run of the page would use the link up and show a false error).
-const confirmed = {};
-export function confirmEmail(code) {
-  if (!confirmed[code]) confirmed[code] = applyActionCode(auth, code);
-  return confirmed[code];
 }
 
 // Student leaves the registration screens. A guest or a not-yet-verified account is removed;

@@ -1,31 +1,32 @@
 import { useEffect, useRef, useState } from 'react';
 import Feather from '@expo/vector-icons/Feather';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import Field from '../../components/Field';
 import AuthShell from '../../components/AuthShell';
 import DateField from '../../components/DateField';
 import Btn from '../../components/Btn';
 import Card from '../../components/Card';
 import KV from '../../components/KV';
-import { checkVerified, completeRegistration, createLogin, sendVerification, verifyStudent } from '../../services/auth';
+import { completeRegistration, createLogin, sendVerification, verifyPin, verifyStudent } from '../../services/auth';
 import { friendly } from '../../services/errors';
 import { programName, instituteName } from '../../data/programs';
 import { PASSWORD_RULES, STUDENT_NO_RE, formatStudentNo, isStrongPassword, longDate } from '../../utils/format';
 import { C, common } from '../../theme';
 
-// Steps: 1 student number + birthdate, 2 "Is this you?" (the Registrar's email is shown read-only), 3 password, 4 verify the email
+// Steps: 1 student number + birthdate, 2 "Is this you?", 3 verify email (6-digit PIN), 4 create password
 export default function Register({ onDone, onBack }) {
   const [step, setStep] = useState(1);
   const [num, setNum] = useState('');
   const [bd, setBd] = useState('');
   const [rec, setRec] = useState(null);
+  const [pin, setPin] = useState('');
   const [p1, setP1] = useState('');
   const [p2, setP2] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const [note, setNote] = useState('');   // step 4: "link sent"
-  const [cool, setCool] = useState(0);    // step 4: seconds until Resend is allowed again
-  const checking = useRef(false);
+  const [note, setNote] = useState('');   // step 3: "code sent"
+  const [cool, setCool] = useState(0);    // step 3: seconds until Resend is allowed again
+  const loginCreated = useRef(false);
   // The account is created with the email the Registrar recorded. The student cannot change it here.
   const accountEmail = rec ? rec.emailMasked : '';
 
@@ -43,6 +44,10 @@ export default function Register({ onDone, onBack }) {
     setErr('');
     try {
       setRec({ ...(await verifyStudent({ studentNo: num, birthdate: bd })), birthdate: bd });
+      loginCreated.current = false;
+      setPin('');
+      setNote('');
+      setCool(0);
       setStep(2);
     } catch (e) {
       setErr(friendly(e));
@@ -50,6 +55,66 @@ export default function Register({ onDone, onBack }) {
     setBusy(false);
   };
 
+  // Step 2 -> Step 3: email the 6-digit PIN when the student confirms "Yes, this is me"
+  const startEmailCheck = async () => {
+    if (!accountEmail) return setErr('Start the registration again.');
+    setBusy(true);
+    setErr('');
+    setNote('');
+    try {
+      const res = await sendVerification();
+      if (res?.verified) {
+        setStep(4);
+      } else {
+        setNote(`We sent a 6-digit code to ${accountEmail}.`);
+        setCool(60);
+        setStep(3);
+      }
+    } catch (e) {
+      if (e?.code === 'auth/too-many-requests') {
+        setNote('Use the 6-digit code we already sent you, or wait for the timer to resend.');
+        setStep(3);
+      } else {
+        setErr(friendly(e));
+      }
+    }
+    setBusy(false);
+  };
+
+  // Step 3: resend the 6-digit PIN
+  const resendPin = async () => {
+    setErr('');
+    setNote('');
+    try {
+      const res = await sendVerification();
+      if (res?.verified) {
+        setStep(4);
+      } else {
+        setNote('A new 6-digit code was sent. It can take a minute to arrive.');
+        setCool(60);
+      }
+    } catch (e) {
+      setErr(friendly(e));
+    }
+  };
+
+  // Step 3: check the 6-digit PIN before letting the student choose a password
+  const checkPin = async () => {
+    const code = pin.replace(/\D/g, '');
+    if (code.length !== 6) return setErr('Enter the 6-digit code sent to your email.');
+    setBusy(true);
+    setErr('');
+    try {
+      await verifyPin(code);
+      setNote('');
+      setStep(4);
+    } catch (e) {
+      setErr(friendly(e));
+    }
+    setBusy(false);
+  };
+
+  // Step 4: attach the email + password to Firebase Auth (now that email is verified) and save profile
   const create = async () => {
     if (!accountEmail) return setErr('Start the registration again.');
     if (!isStrongPassword(p1)) return setErr('Your password does not meet all the requirements below.');
@@ -57,55 +122,21 @@ export default function Register({ onDone, onBack }) {
     setBusy(true);
     setErr('');
     try {
-      await createLogin({ password: p1 });
-      setBusy(false);
-      setStep(4);
-      sendMail();
-    } catch (e) {
-      setErr(friendly(e));
-      setBusy(false);
-    }
-  };
-
-  // Step 4: email the verification link (also used by Resend)
-  const sendMail = async () => {
-    setErr('');
-    setNote('');
-    try {
-      await sendVerification();
-      setNote('Verification link sent. It can take a minute to arrive.');
-      setCool(60);
-    } catch (e) {
-      setErr(friendly(e));
-    }
-  };
-
-  // Step 4: has the link been opened? quiet = the automatic check every few seconds
-  const confirm = async (quiet) => {
-    if (checking.current) return;
-    checking.current = true;
-    if (!quiet) { setBusy(true); setErr(''); }
-    try {
-      if (await checkVerified()) {
-        await completeRegistration({ studentNo: num });
-        onDone();
-        return; // this screen is closing
+      if (!loginCreated.current) {
+        await createLogin({ password: p1 });
+        loginCreated.current = true;
       }
-      if (!quiet) setErr('Your email is not verified yet. Open the link we sent you, then tap this button again.');
+      await completeRegistration({ studentNo: num });
+      onDone();
     } catch (e) {
-      if (!quiet || e?.code === 'app/registration-rejected') setErr(friendly(e));
-      if (e?.code === 'app/registration-rejected') setStep(1);
+      setErr(friendly(e));
+      if (e?.code === 'app/registration-rejected') {
+        loginCreated.current = false;
+        setStep(1);
+      }
+      setBusy(false);
     }
-    checking.current = false;
-    if (!quiet) setBusy(false);
   };
-
-  // Step 4: check by itself every 5 seconds, so the student does not have to tap the button
-  useEffect(() => {
-    if (step !== 4) return undefined;
-    const t = setInterval(() => confirm(true), 5000);
-    return () => clearInterval(t);
-  }, [step]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const Back = ({ onPress, title }) => (
     <View style={common.hd}>
@@ -130,7 +161,7 @@ export default function Register({ onDone, onBack }) {
   if (step === 2) {
     return (
       <AuthShell>
-        <Back onPress={() => setStep(1)} title="Is this you?" />
+        <Back onPress={() => { setErr(''); setStep(1); }} title="Is this you?" />
         <Card>
           <KV k="Name" v={rec.name} />
           <KV k="Student no." v={num} />
@@ -140,26 +171,35 @@ export default function Register({ onDone, onBack }) {
           <KV k="Birthdate" v={longDate(rec.birthdate)} />
           <KV k="Email" v={rec.emailMasked} />
         </Card>
-        <Text style={[common.mu, { marginTop: 10 }]}>These details come from the Registrar and cannot be edited here. Your account will use the email shown above, so the verification link goes there.</Text>
-        <Btn title="Yes, this is me" onPress={() => { setErr(''); setStep(3); }} />
-        <Btn title="No, go back" kind="ghost" onPress={() => setStep(1)} />
+        <Text style={[common.mu, { marginTop: 10 }]}>These details come from the Registrar and cannot be edited here. A 6-digit verification code will be sent to the email shown above.</Text>
+        {err ? <Text style={common.err}>{err}</Text> : null}
+        <Btn title={busy ? 'Sending code…' : 'Yes, this is me'} onPress={busy ? () => {} : startEmailCheck} />
+        <Btn title="No, go back" kind="ghost" onPress={busy ? () => {} : () => { setErr(''); setStep(1); }} />
       </AuthShell>
     );
   }
 
-  if (step === 4) {
+  if (step === 3) {
     return (
       <AuthShell>
-        <View style={common.hd}><Text style={common.h2}>Verify your email</Text></View>
-        <Text style={common.mu}>We sent a verification link to {accountEmail}. Open it, then come back to this screen.</Text>
+        <Back onPress={() => { setErr(''); setStep(2); }} title="Verify your email" />
+        <Text style={common.mu}>Enter the 6-digit code sent to {accountEmail}.</Text>
+        <Field
+          label="Verification code"
+          placeholder="000000"
+          keyboardType="number-pad"
+          maxLength={6}
+          value={pin}
+          onChangeText={(t) => setPin(t.replace(/\D/g, '').slice(0, 6))}
+          style={{ letterSpacing: 6, fontSize: 18, fontWeight: '700', textAlign: 'center' }}
+        />
         <View style={common.note}>
-          <Text style={common.noteTx}>Can't find it? Check your spam folder. This screen continues by itself once your email is verified, or tap the button below.</Text>
+          <Text style={common.noteTx}>Can't find it? Check your spam folder. The code expires in 10 minutes.</Text>
         </View>
-        {note ? <Text style={{ fontSize: 12, color: '#1F7A4D', marginTop: 8 }}>{note}</Text> : null}
+        {note ? <Text style={{ fontSize: 12, color: '#1F7A4D', marginTop: 4 }}>{note}</Text> : null}
         <Text style={common.err}>{err}</Text>
-        <Btn title={busy ? 'Checking…' : "I've verified my email"} onPress={busy ? () => {} : () => confirm(false)} />
-        <Btn title={cool > 0 ? `Resend email (${cool}s)` : 'Resend email'} kind="ghost" onPress={cool > 0 ? () => {} : sendMail} />
-        <Btn title="Back" kind="ghost" onPress={onBack} />
+        <Btn title={busy ? 'Verifying…' : 'Verify code'} onPress={busy ? () => {} : checkPin} />
+        <Btn title={cool > 0 ? `Resend code (${cool}s)` : 'Resend code'} kind="ghost" onPress={cool > 0 ? () => {} : resendPin} />
       </AuthShell>
     );
   }
@@ -167,7 +207,7 @@ export default function Register({ onDone, onBack }) {
   return (
     <AuthShell>
       <Back onPress={() => { setErr(''); setStep(2); }} title="Your login" />
-      <Text style={common.mu}>You will sign in with {accountEmail}. Password reset links are sent to it too.</Text>
+      <Text style={common.mu}>Email verified! Choose a password for {accountEmail}. Password reset links are sent to it too.</Text>
       <Field label="Create password" secureTextEntry value={p1} onChangeText={setP1} />
       <View style={{ marginTop: 10, gap: 4 }}>
         {PASSWORD_RULES.map((r) => {

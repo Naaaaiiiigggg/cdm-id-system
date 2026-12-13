@@ -33,7 +33,6 @@ import Login from "./src/screens/auth/Login";
 import Register from "./src/screens/auth/Register";
 import ForgotPassword from "./src/screens/auth/ForgotPassword";
 import ResetPassword from "./src/screens/auth/ResetPassword";
-import VerifyEmail from "./src/screens/auth/VerifyEmail";
 
 // Student and admin screens load only after sign-in, so the login page downloads less code.
 const StudentHome = lazy(() => import("./src/screens/student/StudentHome"));
@@ -54,13 +53,6 @@ function readResetCode() {
   return q.get("mode") === "resetPassword" ? q.get("oobCode") : null;
 }
 
-// The verification link in the registration email opens the app as  /?mode=verifyEmail&oobCode=...  (web only).
-function readVerifyCode() {
-  if (Platform.OS !== "web" || typeof window === "undefined") return null;
-  const q = new URLSearchParams(window.location.search);
-  return q.get("mode") === "verifyEmail" ? q.get("oobCode") : null;
-}
-
 export default function App() {
   const [booting, setBooting] = useState(true);
   const [session, setSession] = useState(null); // null or { uid, role, name, ... }
@@ -70,7 +62,6 @@ export default function App() {
   const [notice, setNotice] = useState(""); // shown on the sign-in screen (for example: you were suspended)
   const [unread, setUnread] = useState(0); // number of unread alerts (students only)
   const [resetCode, setResetCode] = useState(readResetCode); // set while the "new password" page is open
-  const [verifyCode, setVerifyCode] = useState(readVerifyCode); // set while the "verifying your email" page is open
 
   // Opening a reset link signs out whoever is signed in on this device, then shows the new-password page.
   useEffect(() => {
@@ -155,12 +146,6 @@ export default function App() {
   const goTab = (t) => { setReqStatus("All"); setTab(t); };
   const openRequests = (status) => { setReqStatus(status); setTab("list"); };
 
-  const doneVerify = () => {
-    if (typeof window !== "undefined") window.history.replaceState({}, "", window.location.pathname);
-    setVerifyCode(null);
-    setScreen("login");
-  };
-
   const logout = async () => {
     await signOutUser();
     setScreen("login");
@@ -190,8 +175,6 @@ export default function App() {
 
   if (resetCode) {
     body = <ResetPassword code={resetCode} onDone={doneReset} />;
-  } else if (verifyCode) {
-    body = <VerifyEmail code={verifyCode} onDone={doneVerify} />;
   } else if (!session) {
     if (view === "splash") body = <Splash onNext={() => setScreen("login")} />;
     else if (view === "register")
@@ -235,7 +218,7 @@ export default function App() {
     }[tab];
   }
 
-  const onSplash = view === "splash" && !session && !resetCode && !verifyCode;
+  const onSplash = view === "splash" && !session && !resetCode;
   return (
     <WebFrame wide={wide || authWide}>
       <WideContext.Provider value={wide}>

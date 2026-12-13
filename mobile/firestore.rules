@@ -66,6 +66,11 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // 6-digit email verification PIN hashes for api/send-verification.js and api/verify-pin.js.
+    match /verify_pins/{uid} {
+      allow read, write: if false;
+    }
+
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow create: if signedIn()

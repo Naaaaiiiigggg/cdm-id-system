@@ -13,6 +13,7 @@ const screenInfo = () => (typeof window !== "undefined" ? window.screen : null);
 
 // True when a phone is held on its side. The screen is then only ~360-430px tall but ~800-930px wide.
 export function isPhoneLandscape(width, height) {
+  if (width <= height) return false;
   const s = screenInfo();
   const shortest =
     s && s.width && s.height
@@ -20,7 +21,7 @@ export function isPhoneLandscape(width, height) {
       : Math.min(width, height);
   if (shortest >= PHONE_MAX) return false;
   const type = s && s.orientation && s.orientation.type;
-  return type ? type.startsWith("landscape") : width > height;
+  return type ? type.startsWith("landscape") : true;
 }
 
 // "Short" = a phone on its side. The app then uses the wide layout in a compact form:

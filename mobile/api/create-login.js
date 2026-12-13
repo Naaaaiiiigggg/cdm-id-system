@@ -2,9 +2,9 @@
 // Header:  Authorization: Bearer <the guest's Firebase ID token>
 // Body:    { "password": "..." }
 //
-// Registration step 3. The guest never types or sees the student's email. This function gives the
-// guest account the email the Registrar recorded, plus the password the student chose, and returns a
-// custom sign-in token. The rules (users create) then accept the profile only if its email matches.
+// Registration step 4. The guest has already verified ownership of the Registrar's email via the
+// 6-digit PIN (verifications/{uid}.emailVerified == true). This function attaches that email and
+// the student's chosen password to the account with emailVerified: true, then returns a custom token.
 const { initializeApp, getApps, cert } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore } = require('firebase-admin/firestore');
@@ -52,9 +52,12 @@ module.exports = async (req, res) => {
     init();
     const uid = (await getAuth().verifyIdToken(token)).uid;
 
-    // The student must have passed step 1 (verify-student.js) for this same guest account.
+    // The student must have passed step 1 (verify-student.js) AND step 3 (verify-pin.js).
     const v = await db.collection('verifications').doc(uid).get();
     if (!v.exists) return res.status(403).json({ error: 'Start the registration again.' });
+    if (v.data().emailVerified !== true) {
+      return res.status(403).json({ error: 'Verify your email with the 6-digit code first.' });
+    }
     const studentNo = v.data().studentNo;
 
     const taken = await db.collection('registered_students').doc(studentNo).get();
@@ -93,7 +96,7 @@ module.exports = async (req, res) => {
     }
 
     try {
-      await getAuth().updateUser(uid, { email, password, emailVerified: false });
+      await getAuth().updateUser(uid, { email, password, emailVerified: true });
     } catch (e) {
       if (e.code === 'auth/email-already-exists') {
         return res.status(409).json({
