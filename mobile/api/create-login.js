@@ -4,7 +4,8 @@
 //
 // Registration step 4. The guest has already verified ownership of the Registrar's email via the
 // 6-digit PIN (verifications/{uid}.emailVerified == true). This function attaches that email and
-// the student's chosen password to the account with emailVerified: true, then returns a custom token.
+// the student's chosen password to the account with emailVerified: true, then returns the email
+// so the client signs in with email + password (giving a standard token with email_verified=true).
 const { initializeApp, getApps, cert } = require('firebase-admin/app');
 const { getAuth } = require('firebase-admin/auth');
 const { getFirestore } = require('firebase-admin/firestore');
@@ -85,7 +86,7 @@ module.exports = async (req, res) => {
       const profile = await db.collection('users').doc(existing.uid).get();
       const oldVerif = await db.collection('verifications').doc(existing.uid).get();
       const sameStudent = oldVerif.exists && oldVerif.data().studentNo === studentNo;
-      if (!existing.emailVerified && !profile.exists && sameStudent) {
+      if (!profile.exists && sameStudent) {
         await getAuth().deleteUser(existing.uid);
         await db.collection('verifications').doc(existing.uid).delete();
       } else {
@@ -106,8 +107,7 @@ module.exports = async (req, res) => {
       throw e;
     }
 
-    const customToken = await getAuth().createCustomToken(uid);
-    return res.status(200).json({ token: customToken });
+    return res.status(200).json({ ok: true, email });
   } catch (e) {
     console.error('create-login failed:', e.code || '', e.message);
     const code = String(e.code || '');

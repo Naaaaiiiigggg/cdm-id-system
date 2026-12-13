@@ -1,6 +1,6 @@
 import {
   EmailAuthProvider, GoogleAuthProvider, confirmPasswordReset, deleteUser,
-  linkWithPopup, reauthenticateWithCredential, signInAnonymously, signInWithCustomToken, signInWithEmailAndPassword, signInWithPopup, signOut,
+  linkWithPopup, reauthenticateWithCredential, signInAnonymously, signInWithEmailAndPassword, signInWithPopup, signOut,
   unlink, updatePassword, verifyPasswordResetCode,
 } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc, writeBatch } from 'firebase/firestore';
@@ -223,9 +223,10 @@ export async function verifyStudent({ studentNo, birthdate }) {
   return body;
 }
 
-// Links the guest to an email + password. The profile is saved later, after the email is verified.
-// The server gives this guest account the Registrar's email (never shown to the student) and the password,
-// then returns a custom token. The app signs in with it, so the account keeps the same uid.
+// Links the guest to an email + password. The profile is saved right after.
+// The server gives this guest account the Registrar's email (already verified via 6-digit PIN)
+// and the password, then returns the email so the client signs in with email + password
+// (which ensures the Firebase ID token includes email and email_verified = true for Firestore rules).
 const CREATE_LOGIN_API = 'https://cdm-id-pwa.vercel.app/api/create-login';
 
 export async function createLogin({ password }) {
@@ -244,7 +245,7 @@ export async function createLogin({ password }) {
   }
   const body = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(body.error || 'Could not create your account. Please try again.');
-  await signInWithCustomToken(auth, body.token);
+  await signInWithEmailAndPassword(auth, body.email, password);
 }
 
 const VERIFY_API = 'https://cdm-id-pwa.vercel.app/api/send-verification';
